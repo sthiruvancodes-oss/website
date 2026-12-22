@@ -30,3 +30,8 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Roblox / Rojo / Blender
+sourcemap.json
+*.blend1
+hotlot/HotLot.rbxl
