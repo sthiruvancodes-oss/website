@@ -4,35 +4,35 @@ Roblox steal-and-stash MVP. Original silhouettes only: **Kettle Pint**, **Ironba
 
 Loop: steal a car on the lot → drive → stash on your garage pad → cash ticks. Door **Open / Friends / Locked** (lock is always free). Shop sells liveries and an extra bay. Gift copies a stashed car to a friend in the server.
 
-## Open in Studio
+## Play (no Rojo)
 
-You need [Rojo 7.8+](https://rojo.space) and Roblox Studio.
+1. Download [HotLot.rbxlx](https://github.com/sthiruvancodes-oss/website/raw/cursor/hot-lot-mvp-2b12/hotlot/HotLot.rbxlx) (branch `cursor/hot-lot-mvp-2b12`).
+2. Roblox Studio → **File → Open** that file.
+3. Press **Play**.
+
+You spawn **on the lot**. Walk into a car (or press **E**). Drive to the neon **STASH** pad on your garage ring.
+
+## Live-sync with Rojo
+
+You need [Rojo 7.8+](https://rojo.space) and Roblox Studio. I cannot remote-control your Studio window; Rojo is the live-edit pipe.
 
 ```bash
 git clone https://github.com/sthiruvancodes-oss/website.git
-cd website/hotlot
+cd website
+git checkout cursor/hot-lot-mvp-2b12
+git pull
+cd hotlot
 rojo serve
 ```
 
-In Studio:
+Studio: **File → New** empty place → Rojo plugin **Connect** (`localhost:34872`) → **Play**. Stop Play and Play again after a git pull so scripts reload.
 
-1. Install the Rojo plugin (`rojo plugin install`, or from the [plugin page](https://create.roblox.com/marketplace/asset/13916111004)).
-2. Create a new empty place **File → New**.
-3. Rojo plugin → **Connect** (default `localhost:34872`).
-4. Press **Play**.
-
-Or build a place file and open it:
+Or rebuild the place file:
 
 ```bash
 cd hotlot
 rojo build -o HotLot.rbxlx
 ```
-
-Then **File → Open** `HotLot.rbxlx` and press **Play**.
-
-First session: you spawn **outside** your garage, facing the lot. Walk into a car or press **E** (or tap the STEAL prompt / click the car) → drive onto your glowing **STASH** pad. Toggle the door from the HUD. Shop and Gift work with session cash.
-
-Need the latest `cursor/hot-lot-mvp-2b12` (`git pull` on that branch). Cars are daytime, loud paint, headlights. Steal is walk-in / E / click.
 
 ## Compile Luau
 

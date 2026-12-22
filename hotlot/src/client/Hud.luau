@@ -79,15 +79,23 @@ local function chunky(parent: Instance, name: string, text: string, color: Color
 end
 
 function Hud.mount()
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local hudSync = remotes:WaitForChild("HudSync") :: RemoteEvent
-	local bannerEv = remotes:WaitForChild("Banner") :: RemoteEvent
-	local toggleDoor = remotes:WaitForChild("ToggleDoor") :: RemoteEvent
-	local buyLivery = remotes:WaitForChild("BuyLivery") :: RemoteEvent
-	local buyBay = remotes:WaitForChild("BuyBay") :: RemoteEvent
-	local giftCar = remotes:WaitForChild("GiftCar") :: RemoteEvent
-	local requestHud = remotes:WaitForChild("RequestHud") :: RemoteEvent
-	local requestSteal = remotes:WaitForChild("RequestSteal") :: RemoteEvent
+	local remotes = ReplicatedStorage:WaitForChild("Remotes", 20)
+	if not remotes then
+		warn("[Hot Lot] Remotes missing — server scripts did not start. Connect Rojo, then Play.")
+		return
+	end
+	local hudSync = remotes:WaitForChild("HudSync", 10) :: RemoteEvent
+	local bannerEv = remotes:WaitForChild("Banner", 10) :: RemoteEvent
+	local toggleDoor = remotes:WaitForChild("ToggleDoor", 10) :: RemoteEvent
+	local buyLivery = remotes:WaitForChild("BuyLivery", 10) :: RemoteEvent
+	local buyBay = remotes:WaitForChild("BuyBay", 10) :: RemoteEvent
+	local giftCar = remotes:WaitForChild("GiftCar", 10) :: RemoteEvent
+	local requestHud = remotes:WaitForChild("RequestHud", 10) :: RemoteEvent
+	local requestSteal = remotes:WaitForChild("RequestSteal", 10) :: RemoteEvent
+	if not (hudSync and bannerEv and toggleDoor and buyLivery and buyBay and giftCar and requestHud and requestSteal) then
+		warn("[Hot Lot] HUD remotes incomplete")
+		return
+	end
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "HotLotHud"

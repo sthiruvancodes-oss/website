@@ -295,7 +295,7 @@ function World.build(): (Folder, { Stall }, { Garage })
 		spawn.Name = "Spawn"
 		spawn.Size = Vector3.new(6, 1, 6)
 		spawn.CFrame = origin * CFrame.new(0, 1.6, -24)
-		spawn.Neutral = i == 1
+		spawn.Neutral = false
 		spawn.Duration = 0
 		spawn.Transparency = 0.4
 		spawn.BrickColor = BrickColor.new("Bright orange")
@@ -324,6 +324,19 @@ function World.build(): (Folder, { Stall }, { Garage })
 			folder = folder,
 		})
 	end
+
+	local lotSpawn = Instance.new("SpawnLocation")
+	lotSpawn.Name = "LotSpawn"
+	lotSpawn.Size = Vector3.new(10, 1, 10)
+	lotSpawn.CFrame = CFrame.new(0, 1.5, 22)
+	lotSpawn.Neutral = true
+	lotSpawn.Duration = 0
+	lotSpawn.Transparency = 0.25
+	lotSpawn.BrickColor = BrickColor.new("Bright orange")
+	lotSpawn.Anchored = true
+	lotSpawn.CanCollide = false
+	lotSpawn.Parent = root
+	guiLabel(lotSpawn, "WALK INTO A CAR", Theme.hot, Vector2.new(420, 64), Vector3.new(0, 3, 0))
 
 	-- Center light
 	local moon = Instance.new("Part")

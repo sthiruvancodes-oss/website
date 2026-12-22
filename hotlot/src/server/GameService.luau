@@ -36,6 +36,7 @@ local remotes: Folder
 local hudSync: RemoteEvent
 local banner: RemoteEvent
 local nextGarage = 1
+local stealBusy: { [number]: boolean } = {}
 
 local function remote(name: string): RemoteEvent
 	local r = remotes:FindFirstChild(name)
@@ -268,6 +269,9 @@ local function parkInBay(model: Model, bay: Bay, garage: Garage, player: Player)
 end
 
 function GameService.trySteal(player: Player, model: Model)
+	if stealBusy[player.UserId] then
+		return
+	end
 	local char = player.Character
 	if not char then
 		return
@@ -280,11 +284,14 @@ function GameService.trySteal(player: Player, model: Model)
 	if seat.Occupant == hum then
 		return
 	end
-	if hum.Sit then
-		hum.Sit = false
+	if seat.Occupant ~= nil then
+		return
 	end
 
 	local state = model:GetAttribute("State")
+	if state == "Driven" then
+		return
+	end
 	if state == "Stashed" then
 		local gi = model:GetAttribute("GarageIndex")
 		local g = if typeof(gi) == "number" then garages[gi] else nil
@@ -313,20 +320,16 @@ function GameService.trySteal(player: Player, model: Model)
 				end
 			end)
 		end
-	elseif state == "Driven" then
-		return
 	end
 
+	stealBusy[player.UserId] = true
 	model:SetAttribute("State", "Driven")
 	model:SetAttribute("DriverUserId", player.UserId)
 	local prompt = model:FindFirstChild("StealPrompt", true)
 	if prompt and prompt:IsA("ProximityPrompt") then
 		prompt.Enabled = false
 	end
-	-- Sit while still anchored so the car does not fall out from under you.
-	seat:Sit(hum)
-	CarFactory.setAnchored(model, false)
-	CarFactory.setOwner(model, player)
+
 	local rarity = model:GetAttribute("Rarity") :: string
 	shout(
 		player,
@@ -335,9 +338,34 @@ function GameService.trySteal(player: Player, model: Model)
 		Cars.displayName(model:GetAttribute("CarId") :: string) .. "  ·  " .. string.upper(rarity),
 		rarity
 	)
-	task.delay(0.7, function()
+
+	task.spawn(function()
+		if hum.Sit then
+			hum.Sit = false
+			task.wait(0.08)
+		end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			hrp.CFrame = seat.CFrame * CFrame.new(0, 3, 0)
+		end
+		seat.Disabled = false
+		CarFactory.setAnchored(model, true)
+		pcall(function()
+			seat:Sit(hum)
+		end)
+		task.wait(0.08)
+		if seat.Occupant ~= hum then
+			pcall(function()
+				seat:Sit(hum)
+			end)
+			task.wait(0.08)
+		end
+		CarFactory.setAnchored(model, false)
+		CarFactory.setOwner(model, player)
+		stealBusy[player.UserId] = nil
 		if player.Parent then
-			shout(player, "drive", "DRIVE!", "Stash it on your glowing pad", rarity)
+			task.wait(0.5)
+			shout(player, "drive", "DRIVE!", "Your garage pad is the neon square on the ring", rarity)
 		end
 	end)
 end
@@ -406,14 +434,15 @@ local function assignGarage(player: Player): Garage
 	return g
 end
 
-local function teleportToGarage(player: Player, garage: Garage)
+local function teleportToLot(player: Player)
 	local char = player.Character
 	if not char then
 		return
 	end
 	local hrp = char:FindFirstChild("HumanoidRootPart")
 	if hrp and hrp:IsA("BasePart") then
-		hrp.CFrame = garage.spawn * CFrame.new(0, 2, 0)
+		-- On the lot, looking at the cars. Garage is for stash, not spawn.
+		hrp.CFrame = CFrame.lookAt(Vector3.new(0, 6, 22), Vector3.new(0, 3, 0))
 	end
 end
 
@@ -431,15 +460,15 @@ function GameService.onPlayer(player: Player)
 	World.setDoor(garage, "Open")
 	player.CharacterAdded:Connect(function()
 		task.wait(0.15)
-		teleportToGarage(player, garage)
+		teleportToLot(player)
 		if not states[player.UserId].shownHint then
 			states[player.UserId].shownHint = true
-			shout(player, "intro", "HOT LOT", "Steal a silhouette. Stash it. Gift a friend.", "Hot")
+			shout(player, "intro", "HOT LOT", "Walk into a car. Drive it to your glowing pad.", "Hot")
 		end
 		sync(player)
 	end)
 	if player.Character then
-		teleportToGarage(player, garage)
+		teleportToLot(player)
 	end
 	sync(player)
 end
@@ -662,6 +691,35 @@ function GameService.start(builtStalls: { Stall }, builtGarages: { Garage })
 						cash = st.cash,
 						income = incomeOf(player),
 					})
+				end
+			end
+		end
+
+		-- Server-side steal: walking up to a lot car is enough.
+		local world = workspace:FindFirstChild("HotLotWorld")
+		local carsFolder = if world then world:FindFirstChild("Cars") else nil
+		if carsFolder then
+			for _, player in Players:GetPlayers() do
+				if stealBusy[player.UserId] then
+					continue
+				end
+				local character = player.Character
+				local hrp = character and character:FindFirstChild("HumanoidRootPart")
+				local hum = character and character:FindFirstChildOfClass("Humanoid")
+				if not (hrp and hrp:IsA("BasePart") and hum and not hum.Sit) then
+					continue
+				end
+				for _, inst in carsFolder:GetChildren() do
+					if inst:IsA("Model") and inst.PrimaryPart then
+						local carState = inst:GetAttribute("State")
+						if carState == "Lot" then
+							local dist = (inst.PrimaryPart.Position - hrp.Position).Magnitude
+							if dist < 14 then
+								GameService.trySteal(player, inst)
+								break
+							end
+						end
+					end
 				end
 			end
 		end

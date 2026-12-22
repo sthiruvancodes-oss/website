@@ -381,6 +381,7 @@ function CarFactory.build(carId: string, rarity: string, uid: string, at: CFrame
 	hit.Massless = true
 	hit.Anchored = true
 	hit.CanQuery = true
+	hit.CanTouch = true
 	hit.Parent = model
 	weldTo(hit, chassis)
 
@@ -391,7 +392,8 @@ function CarFactory.build(carId: string, rarity: string, uid: string, at: CFrame
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 22
 	prompt.RequiresLineOfSight = false
-	prompt.Style = Enum.ProximityPromptStyle.Custom
+	prompt.Style = Enum.ProximityPromptStyle.Default
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.UIOffset = Vector2.new(0, 80)
