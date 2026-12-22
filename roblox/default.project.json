@@ -1,0 +1,57 @@
+{
+  "name": "CedarHold",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "src/server"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "src/client"
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui"
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      },
+      "PressPlayToBuildHouse": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [20, 4, 20],
+          "Position": [0, 10, 0],
+          "Color": [0.28, 0.66, 0.73],
+          "Material": "Neon"
+        }
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "ClockTime": 18.2,
+        "Brightness": 2.2,
+        "Ambient": [0.42, 0.4, 0.38],
+        "OutdoorAmbient": [0.32, 0.34, 0.4],
+        "FogColor": [0.22, 0.24, 0.3],
+        "FogStart": 120,
+        "FogEnd": 600,
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 0.4,
+        "EnvironmentSpecularScale": 0.3
+      }
+    }
+  }
+}

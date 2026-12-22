@@ -1,0 +1,7 @@
+sourcemap.json
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+--syncbackup*
+.rojo/
