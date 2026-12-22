@@ -30,7 +30,9 @@ rojo build -o HotLot.rbxlx
 
 Then **File → Open** `HotLot.rbxlx` and press **Play**.
 
-First session: spawn in a garage → walk to the center lot → hold **E** on a car → drive onto your glowing **STASH** pad. Toggle the door from the HUD. Shop and Gift are stubs that work with session cash.
+First session: you spawn **outside** your garage, facing the lot. Walk into a car or press **E** (or tap the STEAL prompt / click the car) → drive onto your glowing **STASH** pad. Toggle the door from the HUD. Shop and Gift work with session cash.
+
+Need the latest `cursor/hot-lot-mvp-2b12` (`git pull` on that branch). Cars are daytime, loud paint, headlights. Steal is walk-in / E / click.
 
 ## Compile Luau
 

@@ -87,6 +87,7 @@ function Hud.mount()
 	local buyBay = remotes:WaitForChild("BuyBay") :: RemoteEvent
 	local giftCar = remotes:WaitForChild("GiftCar") :: RemoteEvent
 	local requestHud = remotes:WaitForChild("RequestHud") :: RemoteEvent
+	local requestSteal = remotes:WaitForChild("RequestSteal") :: RemoteEvent
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "HotLotHud"
@@ -116,7 +117,7 @@ function Hud.mount()
 	tag.Size = UDim2.new(0, 360, 0, 18)
 	tag.Font = Theme.bodyFont
 	tag.TextSize = 14
-	tag.Text = "STEAL THE SILHOUETTE"
+	tag.Text = "WALK INTO A CAR  ·  OR PRESS E"
 	tag.TextColor3 = Theme.muted
 	tag.Parent = gui
 
@@ -203,6 +204,7 @@ function Hud.mount()
 	prompt.Size = UDim2.fromOffset(420, 88)
 	prompt.BackgroundColor3 = Theme.panel
 	prompt.Visible = false
+	prompt.Active = true
 	prompt.Parent = gui
 	corner(prompt, 20)
 	local pStroke = stroke(prompt, Theme.hot, 4)
@@ -478,7 +480,9 @@ function Hud.mount()
 		end)
 	end)
 
+	local activePrompt: ProximityPrompt? = nil
 	ProximityPromptService.PromptShown:Connect(function(pr)
+		activePrompt = pr
 		pAction.Text = pr.ActionText
 		pObj.Text = pr.ObjectText
 		pKey.Text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "TAP" else "E"
@@ -492,8 +496,75 @@ function Hud.mount()
 		pStroke.Color = col
 		pKey.BackgroundColor3 = col
 	end)
-	ProximityPromptService.PromptHidden:Connect(function()
-		prompt.Visible = false
+	ProximityPromptService.PromptHidden:Connect(function(pr)
+		if activePrompt == pr then
+			pcall(function()
+				pr:InputHoldEnd()
+			end)
+			activePrompt = nil
+			prompt.Visible = false
+		end
+	end)
+	local function nearestUid(): string?
+		local character = player.Character
+		if not character then
+			return nil
+		end
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if not (root and root:IsA("BasePart")) then
+			return nil
+		end
+		local world = workspace:FindFirstChild("HotLotWorld")
+		if not world then
+			return nil
+		end
+		local cars = world:FindFirstChild("Cars")
+		if not cars then
+			return nil
+		end
+		local best: string? = nil
+		local bestD = 22
+		for _, inst in cars:GetChildren() do
+			if inst:IsA("Model") and inst.PrimaryPart then
+				local d = (inst.PrimaryPart.Position - root.Position).Magnitude
+				if d < bestD then
+					bestD = d
+					local uid = inst:GetAttribute("Uid")
+					if typeof(uid) == "string" then
+						best = uid
+					end
+				end
+			end
+		end
+		return best
+	end
+
+	local function stealNow()
+		if activePrompt then
+			activePrompt:InputHoldBegin()
+			activePrompt:InputHoldEnd()
+		end
+		local uid = nearestUid()
+		if uid then
+			requestSteal:FireServer(uid)
+		end
+	end
+
+	UserInputService.InputBegan:Connect(function(input, _processed)
+		if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
+			stealNow()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if not activePrompt then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
+			activePrompt:InputHoldEnd()
+		end
+	end)
+	prompt.InputBegan:Connect(function()
+		stealNow()
 	end)
 end
 

@@ -36,14 +36,14 @@
     "Lighting": {
       "$properties": {
         "Technology": "ShadowMap",
-        "ClockTime": 20.4,
-        "Brightness": 1.7,
-        "Ambient": [0.16, 0.12, 0.22],
-        "OutdoorAmbient": [0.2, 0.16, 0.28],
-        "FogColor": [0.07, 0.055, 0.1],
-        "FogStart": 80,
-        "FogEnd": 380,
-        "GlobalShadows": true,
+        "ClockTime": 14.2,
+        "Brightness": 4,
+        "Ambient": [0.7, 0.69, 0.75],
+        "OutdoorAmbient": [0.82, 0.8, 0.84],
+        "FogColor": [0.82, 0.8, 0.84],
+        "FogStart": 600,
+        "FogEnd": 3000,
+        "GlobalShadows": false,
         "EnvironmentDiffuseScale": 0.4,
         "EnvironmentSpecularScale": 0.3
       }

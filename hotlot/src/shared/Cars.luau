@@ -73,25 +73,23 @@ function Cars.rollCarId(rng: Random): string
 	return Cars.order[rng:NextInteger(1, #Cars.order)]
 end
 
+Cars.paint = {
+	Pint = Color3.fromRGB(70, 255, 145),
+	Thunder = Color3.fromRGB(255, 92, 32),
+	Dart = Color3.fromRGB(188, 78, 255),
+	Loaf = Color3.fromRGB(55, 185, 255),
+}
+
 function Cars.bodyColor(carId: string, rarity: string, liveryColor: Color3?): Color3
 	if liveryColor then
 		return liveryColor
 	end
-	local kit = CarKits[carId]
-	local base = Color3.fromRGB(180, 180, 180)
-	if kit then
-		for _, part in kit.parts do
-			if part.role == "body" then
-				base = Color3.new(part.color[1], part.color[2], part.color[3])
-				break
-			end
-		end
-	end
-	if rarity == "Lot" then
+	local base = Cars.paint[carId] or Color3.fromRGB(240, 240, 245)
+	-- Keep the house color loud. Rarity is the outline / underglow, not mud.
+	if rarity == "Lot" or rarity == "Clean" then
 		return base
 	end
-	local tint = Theme.rarityColor(rarity)
-	return base:Lerp(tint, 0.55)
+	return base:Lerp(Theme.rarityColor(rarity), 0.18)
 end
 
 return Cars

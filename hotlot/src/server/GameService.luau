@@ -179,12 +179,62 @@ local function spawnOnStall(stall: Stall)
 	model:SetAttribute("StallIndex", stall.index)
 	model:SetAttribute("State", "Lot")
 	CarFactory.setAnchored(model, true)
+	GameService.bindSteal(model)
+end
+
+function GameService.bindSteal(model: Model)
+	if model:GetAttribute("StealBound") then
+		return
+	end
+	model:SetAttribute("StealBound", true)
 	local prompt = model:FindFirstChild("StealPrompt", true)
 	if prompt and prompt:IsA("ProximityPrompt") then
 		prompt.Triggered:Connect(function(player)
 			GameService.trySteal(player, model)
 		end)
 	end
+	local hit = model:FindFirstChild("StealHitbox")
+	if hit and hit:IsA("BasePart") then
+		hit.Touched:Connect(function(part)
+			local character = part.Parent
+			if not character then
+				return
+			end
+			local player = Players:GetPlayerFromCharacter(character)
+			if player then
+				GameService.trySteal(player, model)
+			end
+		end)
+		local existing = hit:FindFirstChildOfClass("ClickDetector")
+		local click: ClickDetector
+		if existing and existing:IsA("ClickDetector") then
+			click = existing
+		else
+			click = Instance.new("ClickDetector")
+			click.MaxActivationDistance = 22
+			click.Parent = hit
+		end
+		click.MouseClick:Connect(function(player)
+			GameService.trySteal(player, model)
+		end)
+	end
+end
+
+local function findCarByUid(uid: string): Model?
+	local folder = workspace:FindFirstChild("HotLotWorld")
+	if not folder then
+		return nil
+	end
+	local cars = folder:FindFirstChild("Cars")
+	if not cars then
+		return nil
+	end
+	for _, inst in cars:GetChildren() do
+		if inst:IsA("Model") and inst:GetAttribute("Uid") == uid then
+			return inst
+		end
+	end
+	return nil
 end
 
 local function fillLot()
@@ -209,6 +259,7 @@ local function parkInBay(model: Model, bay: Bay, garage: Garage, player: Player)
 	model:SetAttribute("GarageIndex", garage.index)
 	local prompt = model:FindFirstChild("StealPrompt", true)
 	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.Enabled = true
 		prompt.ObjectText = Cars.displayName(model:GetAttribute("CarId") :: string)
 			.. "  ·  "
 			.. string.upper(model:GetAttribute("Rarity") :: string)
@@ -226,8 +277,11 @@ function GameService.trySteal(player: Player, model: Model)
 	if not (hum and seat and seat:IsA("VehicleSeat")) then
 		return
 	end
-	if hum.Sit then
+	if seat.Occupant == hum then
 		return
+	end
+	if hum.Sit then
+		hum.Sit = false
 	end
 
 	local state = model:GetAttribute("State")
@@ -263,14 +317,16 @@ function GameService.trySteal(player: Player, model: Model)
 		return
 	end
 
-	CarFactory.setAnchored(model, false)
 	model:SetAttribute("State", "Driven")
 	model:SetAttribute("DriverUserId", player.UserId)
-	task.defer(function()
-		if seat.Parent then
-			seat:Sit(hum)
-		end
-	end)
+	local prompt = model:FindFirstChild("StealPrompt", true)
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.Enabled = false
+	end
+	-- Sit while still anchored so the car does not fall out from under you.
+	seat:Sit(hum)
+	CarFactory.setAnchored(model, false)
+	CarFactory.setOwner(model, player)
 	local rarity = model:GetAttribute("Rarity") :: string
 	shout(
 		player,
@@ -420,6 +476,7 @@ function GameService.start(builtStalls: { Stall }, builtGarages: { Garage })
 	local buyBay = remote("BuyBay")
 	local giftCar = remote("GiftCar")
 	remote("RequestHud")
+	local requestSteal = remote("RequestSteal")
 
 	for _, g in garages do
 		hookPad(g)
@@ -567,12 +624,7 @@ function GameService.start(builtStalls: { Stall }, builtGarages: { Garage })
 				CarFactory.applyLivery(copy, col)
 			end
 		end
-		local prompt = copy:FindFirstChild("StealPrompt", true)
-		if prompt and prompt:IsA("ProximityPrompt") then
-			prompt.Triggered:Connect(function(p)
-				GameService.trySteal(p, copy)
-			end)
-		end
+		GameService.bindSteal(copy)
 		shout(player, "gift", "GIFTED", "Copied " .. Cars.displayName(src:GetAttribute("CarId") :: string) .. " to " .. target.DisplayName, src:GetAttribute("Rarity") :: string)
 		shout(target, "gift", "GIFT", player.DisplayName .. " sent you a " .. Cars.displayName(src:GetAttribute("CarId") :: string), src:GetAttribute("Rarity") :: string)
 		sync(player)
@@ -582,6 +634,16 @@ function GameService.start(builtStalls: { Stall }, builtGarages: { Garage })
 	remote("RequestHud").OnServerEvent:Connect(function(player)
 		if states[player.UserId] then
 			sync(player)
+		end
+	end)
+
+	requestSteal.OnServerEvent:Connect(function(player, uid)
+		if typeof(uid) ~= "string" then
+			return
+		end
+		local model = findCarByUid(uid)
+		if model then
+			GameService.trySteal(player, model)
 		end
 	end)
 

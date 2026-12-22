@@ -84,41 +84,49 @@ end
 
 function World.build(): (Folder, { Stall }, { Garage })
 	local lighting = game:GetService("Lighting")
-	lighting.ClockTime = 20.4
-	lighting.Brightness = 1.7
-	lighting.Ambient = Color3.fromRGB(42, 32, 58)
-	lighting.OutdoorAmbient = Color3.fromRGB(52, 42, 72)
-	lighting.FogColor = Color3.fromRGB(18, 14, 28)
-	lighting.FogStart = 90
-	lighting.FogEnd = 380
-	lighting.GlobalShadows = true
+	lighting.ClockTime = 14.2
+	lighting.Brightness = 4
+	lighting.Ambient = Color3.fromRGB(180, 176, 190)
+	lighting.OutdoorAmbient = Color3.fromRGB(210, 205, 215)
+	lighting.FogColor = Color3.fromRGB(210, 205, 215)
+	lighting.FogStart = 600
+	lighting.FogEnd = 3000
+	lighting.GlobalShadows = false
+	lighting.EnvironmentDiffuseScale = 1
+	lighting.EnvironmentSpecularScale = 0.5
+	lighting.ExposureCompensation = 0.35
 
-	if not lighting:FindFirstChildOfClass("Atmosphere") then
-		local atm = Instance.new("Atmosphere")
-		atm.Density = 0.28
-		atm.Offset = 0.1
-		atm.Color = Color3.fromRGB(48, 32, 70)
-		atm.Decay = Color3.fromRGB(20, 12, 28)
-		atm.Glare = 0.15
-		atm.Haze = 1.4
-		atm.Parent = lighting
+	local oldAtm = lighting:FindFirstChildOfClass("Atmosphere")
+	if oldAtm then
+		oldAtm:Destroy()
 	end
+	local atm = Instance.new("Atmosphere")
+	atm.Density = 0.04
+	atm.Offset = 0
+	atm.Color = Color3.fromRGB(200, 185, 210)
+	atm.Decay = Color3.fromRGB(160, 140, 170)
+	atm.Glare = 0.05
+	atm.Haze = 0
+	atm.Parent = lighting
 	if not lighting:FindFirstChild("HotBloom") then
 		local bloom = Instance.new("BloomEffect")
 		bloom.Name = "HotBloom"
-		bloom.Intensity = 0.55
-		bloom.Threshold = 0.9
-		bloom.Size = 22
+		bloom.Intensity = 0.4
+		bloom.Threshold = 1.1
+		bloom.Size = 18
 		bloom.Parent = lighting
 	end
-	if not lighting:FindFirstChild("HotCC") then
-		local cc = Instance.new("ColorCorrectionEffect")
-		cc.Name = "HotCC"
-		cc.Saturation = 0.18
-		cc.Contrast = 0.08
-		cc.TintColor = Color3.fromRGB(255, 236, 250)
-		cc.Parent = lighting
+	local oldCC = lighting:FindFirstChild("HotCC")
+	if oldCC then
+		oldCC:Destroy()
 	end
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "HotCC"
+	cc.Saturation = 0.35
+	cc.Contrast = 0.12
+	cc.Brightness = 0.08
+	cc.TintColor = Color3.fromRGB(255, 250, 255)
+	cc.Parent = lighting
 
 	local root = Instance.new("Folder")
 	root.Name = "HotLotWorld"
@@ -132,7 +140,7 @@ function World.build(): (Folder, { Stall }, { Garage })
 		"Ground",
 		Vector3.new(420, 2, 420),
 		CFrame.new(0, -1, 0),
-		Color3.fromRGB(22, 20, 28),
+		Color3.fromRGB(62, 62, 70),
 		root,
 		Enum.Material.Asphalt
 	)
@@ -148,7 +156,7 @@ function World.build(): (Folder, { Stall }, { Garage })
 			"Asphalt" .. i,
 			Vector3.new(28, 0.4, 18),
 			CFrame.new(pos, look),
-			Color3.fromRGB(32, 32, 38),
+			Color3.fromRGB(72, 72, 80),
 			root,
 			Enum.Material.Asphalt
 		)
@@ -169,7 +177,7 @@ function World.build(): (Folder, { Stall }, { Garage })
 		"LotSlab",
 		Config.lotSize,
 		CFrame.new(0, 0.2, 0),
-		Color3.fromRGB(36, 36, 44),
+		Color3.fromRGB(88, 88, 98),
 		root,
 		Enum.Material.Concrete
 	)
@@ -177,7 +185,7 @@ function World.build(): (Folder, { Stall }, { Garage })
 		"LotGlow",
 		Vector3.new(74, 0.12, 58),
 		CFrame.new(0, 0.48, 0),
-		Color3.fromRGB(40, 24, 18),
+		Color3.fromRGB(255, 140, 50),
 		root,
 		Enum.Material.Neon,
 		{ canCollide = false }
@@ -213,7 +221,7 @@ function World.build(): (Folder, { Stall }, { Garage })
 				"Stall" .. n,
 				Vector3.new(8.5, 0.08, 14),
 				cf,
-				Color3.fromRGB(48, 48, 58),
+				Color3.fromRGB(110, 110, 122),
 				root,
 				Enum.Material.Concrete
 			)
@@ -237,9 +245,9 @@ function World.build(): (Folder, { Stall }, { Garage })
 		local pole = part("Lamp" .. i, Vector3.new(0.5, 14, 0.5), CFrame.new(pos + Vector3.new(0, 7, 0)), Color3.fromRGB(24, 24, 28), root, Enum.Material.Metal)
 		local head = part("LampHead" .. i, Vector3.new(2.4, 0.6, 2.4), CFrame.new(pos + Vector3.new(0, 14.2, 0)), if i % 2 == 0 then Theme.hot else Theme.night, root, Enum.Material.Neon)
 		local light = Instance.new("PointLight")
-		light.Brightness = 2.2
-		light.Range = 36
-		light.Color = head.Color
+		light.Brightness = 6
+		light.Range = 55
+		light.Color = Color3.fromRGB(255, 230, 190)
 		light.Parent = head
 		pole.CanCollide = true
 	end
@@ -258,11 +266,17 @@ function World.build(): (Folder, { Stall }, { Garage })
 
 		local palette = if i % 2 == 0 then Theme.night else Theme.hot
 
-		part("Slab", Vector3.new(28, 1, 32), origin * CFrame.new(0, 0.5, 0), Color3.fromRGB(40, 38, 48), folder, Enum.Material.Concrete)
-		part("Back", Vector3.new(28, 12, 1.2), origin * CFrame.new(0, 6.5, 15.4), Color3.fromRGB(28, 26, 36), folder)
-		part("Left", Vector3.new(1.2, 12, 32), origin * CFrame.new(-13.4, 6.5, 0), Color3.fromRGB(30, 28, 38), folder)
-		part("Right", Vector3.new(1.2, 12, 32), origin * CFrame.new(13.4, 6.5, 0), Color3.fromRGB(30, 28, 38), folder)
-		part("Roof", Vector3.new(29, 0.8, 33), origin * CFrame.new(0, 12.6, 0), Color3.fromRGB(22, 20, 30), folder)
+		part("Slab", Vector3.new(28, 1, 32), origin * CFrame.new(0, 0.5, 0), Color3.fromRGB(78, 76, 88), folder, Enum.Material.Concrete)
+		part("Back", Vector3.new(28, 12, 1.2), origin * CFrame.new(0, 6.5, 15.4), Color3.fromRGB(70, 68, 82), folder)
+		part("Left", Vector3.new(1.2, 12, 32), origin * CFrame.new(-13.4, 6.5, 0), Color3.fromRGB(74, 72, 86), folder)
+		part("Right", Vector3.new(1.2, 12, 32), origin * CFrame.new(13.4, 6.5, 0), Color3.fromRGB(74, 72, 86), folder)
+		part("Roof", Vector3.new(29, 0.8, 33), origin * CFrame.new(0, 12.6, 0), Color3.fromRGB(58, 56, 70), folder)
+		local gLight = part("InteriorLight", Vector3.new(2, 0.4, 2), origin * CFrame.new(0, 11.8, 0), Color3.fromRGB(255, 230, 180), folder, Enum.Material.Neon, { canCollide = false })
+		local pl = Instance.new("PointLight")
+		pl.Brightness = 4
+		pl.Range = 28
+		pl.Color = Color3.fromRGB(255, 235, 200)
+		pl.Parent = gLight
 		part("RoofNeon", Vector3.new(26, 0.2, 0.4), origin * CFrame.new(0, 12.9, -8), palette, folder, Enum.Material.Neon, { canCollide = false })
 
 		local pad = part("Pad", Vector3.new(16, 0.4, 10), origin * CFrame.new(0, 1.05, -6), palette, folder, Enum.Material.Neon)
@@ -275,11 +289,12 @@ function World.build(): (Folder, { Stall }, { Garage })
 		local signP = part("Sign", Vector3.new(10, 2.4, 0.4), origin * CFrame.new(0, 11.2, -16.4), Color3.fromRGB(16, 12, 20), folder)
 		guiLabel(signP, "GARAGE " .. i, palette, Vector2.new(240, 56), Vector3.new(0, 0, 0))
 
-		local spawnCf = origin * CFrame.new(0, 4, -10)
+		-- Outside the garage, facing the lot — not buried in a dark box.
+		local spawnCf = origin * CFrame.new(0, 5, -24)
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Name = "Spawn"
 		spawn.Size = Vector3.new(6, 1, 6)
-		spawn.CFrame = origin * CFrame.new(0, 1.6, -11)
+		spawn.CFrame = origin * CFrame.new(0, 1.6, -24)
 		spawn.Neutral = i == 1
 		spawn.Duration = 0
 		spawn.Transparency = 0.4
@@ -322,9 +337,9 @@ function World.build(): (Folder, { Stall }, { Garage })
 	moon.Color = Color3.fromRGB(255, 210, 160)
 	moon.Parent = root
 	local ml = Instance.new("PointLight")
-	ml.Brightness = 1.4
-	ml.Range = 80
-	ml.Color = Color3.fromRGB(255, 200, 150)
+	ml.Brightness = 3
+	ml.Range = 140
+	ml.Color = Color3.fromRGB(255, 230, 190)
 	ml.Parent = moon
 
 	return root, stalls, garages

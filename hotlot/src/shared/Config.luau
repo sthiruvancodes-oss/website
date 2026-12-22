@@ -11,7 +11,7 @@ local Config = {
 	incomeTick = 0.25,
 	lotRespawn = 7,
 	stallCount = 8,
-	promptHold = 0.3,
+	promptHold = 0,
 	ringRadius = 118,
 	lotSize = Vector3.new(72, 1, 56),
 }
