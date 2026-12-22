@@ -2,6 +2,11 @@
   "name": "HotLot",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": true
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
@@ -30,20 +35,20 @@
     "Players": {
       "$properties": {
         "CharacterAutoLoads": true,
-        "MaxPlayers": 6
+        "MaxPlayers": 8
       }
     },
     "Lighting": {
       "$properties": {
-        "Technology": "ShadowMap",
-        "ClockTime": 14.2,
-        "Brightness": 4,
-        "Ambient": [0.7, 0.69, 0.75],
-        "OutdoorAmbient": [0.82, 0.8, 0.84],
-        "FogColor": [0.82, 0.8, 0.84],
-        "FogStart": 600,
-        "FogEnd": 3000,
-        "GlobalShadows": false,
+        "LightingStyle": "Realistic",
+        "ClockTime": 15.4,
+        "Brightness": 1.14,
+        "Ambient": [0.34, 0.32, 0.30],
+        "OutdoorAmbient": [0.48, 0.45, 0.42],
+        "FogColor": [0.36, 0.31, 0.38],
+        "FogStart": 180,
+        "FogEnd": 720,
+        "GlobalShadows": true,
         "EnvironmentDiffuseScale": 0.4,
         "EnvironmentSpecularScale": 0.3
       }

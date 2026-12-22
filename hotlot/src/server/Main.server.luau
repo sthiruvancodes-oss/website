@@ -2,6 +2,8 @@
 
 local World = require(script.Parent.World)
 local GameService = require(script.Parent.GameService)
+local ItemFactory = require(script.Parent.ItemFactory)
 
-local _, stalls, garages = World.build()
-GameService.start(stalls, garages)
+ItemFactory.preload()
+local _, shelves, houses, fencePad = World.build()
+GameService.start(shelves, houses, fencePad)

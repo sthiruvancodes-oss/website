@@ -30,7 +30,7 @@ pnpm preview
 
 ## Hot Lot (Roblox)
 
-Playable steal-and-stash MVP in [`hotlot/`](hotlot/). Original car names only (Kettle Pint, Ironbark Thunder, Vexel Dart, Boxhaul Loaf).
+Playable steal-and-stash MVP in [`hotlot/`](hotlot/). Hunt hidden rarity loot in Hot Lot Mall, slap carriers, stash at your house, and sell to other players.
 
 ```bash
 cd hotlot

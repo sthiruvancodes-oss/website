@@ -1,20 +1,66 @@
 --!strict
 
 local Config = {
-	maxPlayers = 6,
+	maxPlayers = 8,
 	startingCash = 0,
-	startingBays = 3,
-	maxBays = 4,
-	extraBayPrice = 180,
-	giftPrice = 25,
-	indexBonus = 75,
-	incomeTick = 0.25,
-	lotRespawn = 7,
-	stallCount = 8,
+	indexBonus = 60,
+	incomeTick = 0.5,
+	saveInterval = 120,
+	shelfRespawn = 8,
+	lootLive = 196,
+	dropLive = 30,
 	promptHold = 0,
-	ringRadius = 118,
-	lotSize = Vector3.new(72, 1, 56),
+	ringRadius = 340,
+	carryWalkSpeed = 14,
+	defaultWalkSpeed = 16,
+	sprintWalkSpeed = 24,
+	carrySprintSpeed = 20,
+	slideSpeed = 30,
+	bhopBonus = 1.6,
+	bhopMax = 6,
+	speedCoilWalk = 28,
+	speedCoilPrice = 140,
+	fenceCut = 0.75,
+	slapRange = 9,
+	slapCooldown = 1.05,
+	slapForce = 62,
+	maxKeep = 8,
+	flexRadius = 12,
+	guardCatch = 8.6,
+	alarmSeconds = 36,
+	heatCarrySlow = 14,
+	guardSpeed = 17.4,
+	guardPatrol = 11,
+	guardSight = 320,
+	chaseLoseSight = 3.6,
+	chaseLoseDistance = 32,
+	chaseMaxEmpty = 18,
+	chaseMaxCarry = 26,
+	chaseCooldown = 5,
+	guardRest = 0.7,
+	grabLockout = 2.2,
+	padRadius = 6,
+	sellRange = 30,
+	offerSeconds = 15,
+	detectorSlow = 8,
+	bumpRange = 3.5,
+	bumpSpeed = 20,
 }
+
+export type HouseTier = {
+	name: string,
+	price: number,
+	slots: number,
+	incomeMul: number,
+}
+
+-- Bought in order. Every tier keeps the same footprint, so showcase positions never move.
+Config.houseTiers = {
+	{ name = "Starter Brick", price = 0, slots = 3, incomeMul = 1 },
+	{ name = "Modern Loft", price = 1500, slots = 5, incomeMul = 1.15 },
+	{ name = "Glass Villa", price = 12000, slots = 7, incomeMul = 1.35 },
+	{ name = "Gold Mansion", price = 75000, slots = 9, incomeMul = 1.6 },
+} :: { HouseTier }
 
 Config.rarities = { "Lot", "Clean", "Rare", "Hot", "Night" }
 
@@ -26,53 +72,33 @@ Config.rarityWeight = {
 	Night = 3,
 }
 
+Config.rarityValue = {
+	Lot = 18,
+	Clean = 40,
+	Rare = 90,
+	Hot = 180,
+	Night = 360,
+}
+
 Config.rarityIncome = {
-	Lot = 2,
-	Clean = 5,
-	Rare = 12,
-	Hot = 28,
-	Night = 64,
+	Lot = 1.2,
+	Clean = 2.8,
+	Rare = 6.5,
+	Hot = 14,
+	Night = 30,
 }
 
-Config.classIncomeMul = {
-	Hatch = 1,
-	Muscle = 1.15,
-	Sport = 1.25,
-	Van = 1.1,
-}
-
-Config.drive = {
-	Pint = { maxSpeed = 72, torque = 80000, turn = 3.2 },
-	Thunder = { maxSpeed = 88, torque = 110000, turn = 2.1 },
-	Dart = { maxSpeed = 110, torque = 90000, turn = 3.6 },
-	Loaf = { maxSpeed = 58, torque = 95000, turn = 1.8 },
-}
-
-Config.liveries = {
-	{
-		id = "Mint",
-		name = "Lot Mint",
-		price = 40,
-		color = Color3.fromRGB(140, 210, 150),
-	},
-	{
-		id = "Cream",
-		name = "Clean Cream",
-		price = 55,
-		color = Color3.fromRGB(240, 228, 200),
-	},
-	{
-		id = "Hot",
-		name = "Hot Orange",
-		price = 80,
-		color = Color3.fromRGB(255, 120, 40),
-	},
-	{
-		id = "Night",
-		name = "Night Violet",
-		price = 110,
-		color = Color3.fromRGB(120, 80, 210),
-	},
-}
+function Config.oddsText(): string
+	local total = 0
+	for _, name in Config.rarities do
+		total += Config.rarityWeight[name]
+	end
+	local bits = {}
+	for _, name in Config.rarities do
+		local pct = math.floor((Config.rarityWeight[name] / total) * 100 + 0.5)
+		table.insert(bits, string.upper(name) .. " " .. tostring(pct) .. "%")
+	end
+	return table.concat(bits, "   ")
+end
 
 return Config

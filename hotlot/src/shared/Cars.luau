@@ -5,7 +5,7 @@ local Config = require(script.Parent.Config)
 local Theme = require(script.Parent.Theme)
 
 export type Rarity = "Lot" | "Clean" | "Rare" | "Hot" | "Night"
-export type CarId = "Pint" | "Thunder" | "Dart" | "Loaf"
+export type CarId = "Apex" | "Blade" | "Sable" | "Rhea" | "Thunder"
 export type DoorState = "Open" | "Friends" | "Locked"
 
 export type CarRecord = {
@@ -17,7 +17,7 @@ export type CarRecord = {
 
 local Cars = {}
 
-Cars.order = { "Pint", "Thunder", "Dart", "Loaf" } :: { CarId }
+Cars.order = { "Apex", "Blade", "Sable", "Rhea", "Thunder" } :: { CarId }
 
 function Cars.kit(carId: string)
 	return CarKits[carId]
@@ -44,7 +44,7 @@ function Cars.className(carId: string): string
 	if kit then
 		return kit.className
 	end
-	return "Hatch"
+	return "Sport"
 end
 
 function Cars.income(carId: string, rarity: string): number
@@ -74,10 +74,11 @@ function Cars.rollCarId(rng: Random): string
 end
 
 Cars.paint = {
-	Pint = Color3.fromRGB(70, 255, 145),
-	Thunder = Color3.fromRGB(255, 92, 32),
-	Dart = Color3.fromRGB(188, 78, 255),
-	Loaf = Color3.fromRGB(55, 185, 255),
+	Apex = Color3.fromRGB(18, 71, 158),
+	Blade = Color3.fromRGB(199, 26, 20),
+	Sable = Color3.fromRGB(148, 153, 163),
+	Rhea = Color3.fromRGB(224, 199, 41),
+	Thunder = Color3.fromRGB(158, 18, 18),
 }
 
 function Cars.bodyColor(carId: string, rarity: string, liveryColor: Color3?): Color3
@@ -85,7 +86,6 @@ function Cars.bodyColor(carId: string, rarity: string, liveryColor: Color3?): Co
 		return liveryColor
 	end
 	local base = Cars.paint[carId] or Color3.fromRGB(240, 240, 245)
-	-- Keep the house color loud. Rarity is the outline / underglow, not mud.
 	if rarity == "Lot" or rarity == "Clean" then
 		return base
 	end

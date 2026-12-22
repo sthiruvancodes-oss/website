@@ -1,16 +1,19 @@
 # Hot Lot
 
-Roblox steal-and-stash MVP. Original silhouettes only: **Kettle Pint**, **Ironbark Thunder**, **Vexel Dart**, **Boxhaul Loaf**. No real marques, logos, kidney grilles, G-Wagons, or debadged copies.
+Roblox steal-and-stash MVP. Hot Lot Mall hides rarity loot in shop shelves. Hunt the wings, slap carriers to drop loot, stash at home, and sell to other players. If nobody can buy, the fence pays 75%.
 
-Loop: steal a car on the lot → drive → stash on your garage pad → cash ticks. Door **Open / Friends / Locked** (lock is always free). Shop sells liveries and an extra bay. Gift copies a stashed car to a friend in the server.
+Loop: spawn at the mall entrance → search the shops → steal a hidden piece → carry it to your house pad → cash ticks. Slap with **F** to knock loot out of another player's hands. Shop sells a Speed Coil and an extra shelf. Door **Open / Friends / Locked** (lock is always free). Other players can raid an unlocked house. Sell from the HUD, or walk a carried piece onto the fence pad.
+
+Entrance shops lean common. Anchor stores and jewelry lean Hot and Night.
+
+Shelf odds: **LOT 42% · CLEAN 28% · RARE 18% · HOT 9% · NIGHT 3%**.
 
 ## Play (no Rojo)
 
-1. Download [HotLot.rbxlx](https://github.com/sthiruvancodes-oss/website/raw/cursor/hot-lot-mvp-2b12/hotlot/HotLot.rbxlx) (branch `cursor/hot-lot-mvp-2b12`).
-2. Roblox Studio → **File → Open** that file.
-3. Press **Play**.
+1. Open `hotlot/HotLot.rbxlx` in Roblox Studio.
+2. Press **Play**.
 
-You spawn **on the lot**. Walk into a car (or press **E**). Drive to the neon **STASH** pad on your garage ring.
+You spawn **at the mall entrance**. Walk the halls, press **E** on a shelf piece, then carry it to the neon pad on your house. Press **F** or click the Slap tool to contest a carrier.
 
 ## Local Cursor + Studio MCP
 
@@ -24,13 +27,9 @@ Cloud agents cannot see Studio. On the same computer as Studio:
 
 ## Live-sync with Rojo
 
-You need [Rojo 7.8+](https://rojo.space) and Roblox Studio. I cannot remote-control your Studio window; Rojo is the live-edit pipe.
+You need [Rojo 7.8+](https://rojo.space) and Roblox Studio.
 
 ```bash
-git clone https://github.com/sthiruvancodes-oss/website.git
-cd website
-git checkout cursor/hot-lot-mvp-2b12
-git pull
 cd hotlot
 rojo serve
 ```
@@ -51,40 +50,16 @@ cd hotlot
 ./scripts/compile.sh
 ```
 
-Needs the [Luau CLI](https://github.com/luau-lang/luau/releases) (`luau-compile` on PATH). This repo was compiled with Luau **0.751**.
+Needs the [Luau CLI](https://github.com/luau-lang/luau/releases) (`luau-compile` on PATH).
 
-## Cars (original)
+## Loot
 
-Blender blockout silhouettes (hatch / muscle / sport / van). Not real brands.
-
-| House | Car | Class |
-|---|---|---|
-| Kettle | Pint | Hatch |
-| Ironbark | Thunder | Muscle |
-| Vexel | Dart | Sport |
-| Boxhaul | Loaf | Van |
-
-<p>
-<img src="assets/preview/Pint.jpg" alt="Kettle Pint hatch" width="220" />
-<img src="assets/preview/Thunder.jpg" alt="Ironbark Thunder muscle" width="220" />
-<img src="assets/preview/Dart.jpg" alt="Vexel Dart sport" width="220" />
-<img src="assets/preview/Loaf.jpg" alt="Boxhaul Loaf van" width="220" />
-</p>
-
-Bodies are built at runtime from `src/shared/CarKits.luau` (Studio Play does **not** need MeshId uploads). Kits are generated from Blender so the four classes stay original.
-
-Rebuild meshes + kits (Blender 4.0+):
-
-```bash
-blender --background --python assets/blender/build_cars.py
-```
-
-Exports `assets/models/*.fbx` and `*.obj` for optional Studio import later. Do not import Greenville / brand packs / “debadged” real cars.
+Mega Mart stocks original pieces: Velvet Lipstick, Glass Perfume, Night Palette, Silk Handbag, Gold Watch, Studio Cans, Mirror Shades, Pocket Phone, Court Kicks, Rope Chain, Mini Console, Leather Jacket. No real brands.
 
 ## What is in / out of the MVP
 
-**In:** one night lot, six garages, four cars, steal / drive / stash, rarity colors, cash ticker, mill HUD, door stub, gift stub, livery shop, extra bay, session-only state.
+**In:** packed big-box store, hidden shelf loot, shoppers, slap, speed coil, six houses, rarity zones, steal / carry / stash / sell, cash ticker, mill HUD, door stub, extra shelf, session-only state.
 
-**Out:** treadmill, Speed checks, slap guns, Robux paywall on the lock, real-brand shop SKUs, DataStore.
+**Out:** cops, DataStore, Robux paywall on the lock, real-brand shop SKUs.
 
 The rest of this git repo is an Astro personal site. Hot Lot lives only under `hotlot/` and does not replace that site.

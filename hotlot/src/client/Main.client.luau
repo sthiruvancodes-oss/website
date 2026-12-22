@@ -1,7 +1,7 @@
 --!strict
 
-local DriveFeel = require(script.Parent.DriveFeel)
 local Hud = require(script.Parent.Hud)
+local Flee = require(script.Parent.Flee)
 
 Hud.mount()
-DriveFeel.start()
+Flee.mount()

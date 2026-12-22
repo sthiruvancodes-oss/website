@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Build four original Hot Lot car silhouettes in Blender 4.0.
+"""Build original Hot Lot cars in Blender.
 
-Hatch / muscle / sport / van. No real marques, no kidney grilles, no
-G-Wagon lamps, no 1:1 copies. Units = Roblox studs (Z-up in Blender).
+Fictional cars in the classes kids actually want: hypercar, wedge supercar,
+luxury coupe, rear-engine sport, and muscle. No real marques, badges, logos,
+kidney grilles, horseshoe grilles, or 1:1 copies.
 
-Exports FBX + OBJ for Studio import, PNG previews, and src/shared/CarKits.luau
-so the playable Rojo game uses the same part kit without MeshId uploads.
+Units = Roblox studs. Y=0 is the ground. Exports FBX + OBJ, PNG previews,
+and CarKits.luau for runtime assembly.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Euler, Vector
 
@@ -25,12 +27,15 @@ KITS_OUT = os.path.join(ROOT, "src", "shared", "CarKits.luau")
 os.makedirs(MODELS, exist_ok=True)
 os.makedirs(PREVIEW, exist_ok=True)
 
+CAR_IDS = ("Apex", "Blade", "Sable", "Rhea", "Thunder")
+
 
 def reset_scene() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.eevee.taa_render_samples = 16
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 32
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
     scene.render.film_transparent = False
@@ -38,22 +43,71 @@ def reset_scene() -> None:
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.04, 0.035, 0.055, 1)
-    bg.inputs[1].default_value = 1.0
+    bg.inputs[0].default_value = (0.045, 0.05, 0.07, 1)
+    bg.inputs[1].default_value = 0.55
 
 
-def mat(name: str, color: tuple[float, float, float], roughness: float = 0.4, metallic: float = 0.05, emit: float = 0.0):
+def mat(name: str, color: tuple[float, float, float], roughness: float = 0.35, metallic: float = 0.12, emit: float = 0.0):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (*color, 1)
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
-    if "Emission" in bsdf.inputs:
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = (*color, 1)
+        bsdf.inputs["Emission Strength"].default_value = emit
+    elif "Emission" in bsdf.inputs:
         bsdf.inputs["Emission"].default_value = (*color, 1)
         bsdf.inputs["Emission Strength"].default_value = emit
     m.diffuse_color = (*color, 1)
     return m
+
+
+def bevel(ob: bpy.types.Object, width: float = 0.08) -> None:
+    mod = ob.modifiers.new("Bevel", "BEVEL")
+    mod.width = width
+    mod.segments = 3
+    mod.limit_method = "ANGLE"
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def make_wedge_mesh(name: str, size: tuple[float, float, float]) -> bpy.types.Mesh:
+    """Roblox WedgePart: full height at +Z, slope down toward -Z."""
+    sx, sy, sz = size
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    # Local Roblox verts, then convert to Blender (x, -z, y).
+    rverts = [
+        (-hx, -hy, -hz),
+        (hx, -hy, -hz),
+        (-hx, -hy, hz),
+        (hx, -hy, hz),
+        (-hx, hy, hz),
+        (hx, hy, hz),
+    ]
+    bverts = [(x, -z, y) for x, y, z in rverts]
+    faces = [
+        (0, 1, 3, 2),
+        (2, 3, 5, 4),
+        (0, 2, 4),
+        (1, 5, 3),
+        (0, 4, 5, 1),
+    ]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(bverts, [], faces)
+    mesh.update()
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    return mesh
+
+
+def rbx_to_blender(loc: tuple[float, float, float]) -> tuple[float, float, float]:
+    rx, ry, rz = loc
+    return (rx, -rz, ry)
 
 
 class KitBuilder:
@@ -83,58 +137,58 @@ class KitBuilder:
         rotation: tuple[float, float, float] = (0.0, 0.0, 0.0),
         material: str = "SmoothPlastic",
         role: str = "body",
-        roughness: float = 0.38,
-        metallic: float = 0.08,
+        roughness: float = 0.28,
+        metallic: float = 0.22,
         emit: float = 0.0,
+        do_bevel: bool = True,
     ) -> bpy.types.Object:
-        loc_b = (loc[0], loc[2], loc[1])  # Roblox (x,y,z) -> Blender (x,z,y) wait
-        # We author in Roblox space: X right, Y up, Z back (nose -Z).
-        # Blender: X right, Y forward, Z up. Conversion:
-        # bx, by, bz = rx, -rz, ry
-        rx, ry, rz = loc
         sx, sy, sz = size
-        bx, by, bz = rx, -rz, ry
-        bsize = (sx, sz, sy)
-        brot = (math.radians(rotation[2]), math.radians(rotation[0]), math.radians(rotation[1]))
+        bx, by, bz = rbx_to_blender(loc)
 
         if shape == "Cylinder":
-            bpy.ops.mesh.primitive_cylinder_add(
-                radius=0.5, depth=1, location=(bx, by, bz), vertices=16
-            )
+            bpy.ops.mesh.primitive_cylinder_add(radius=0.5, depth=1, location=(bx, by, bz), vertices=32)
             ob = bpy.context.object
-            ob.scale = (bsize[0], bsize[1], bsize[2])
+            # Roblox cylinder axis is X. Blender default axis is Z.
+            ob.rotation_euler = Euler((0.0, math.radians(90.0), 0.0))
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+            ob.scale = (sx, sz, sy)
         elif shape == "Ball":
-            bpy.ops.mesh.primitive_uv_sphere_add(
-                radius=0.5, location=(bx, by, bz), segments=16, ring_count=8
-            )
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=(bx, by, bz), segments=24, ring_count=16)
             ob = bpy.context.object
-            ob.scale = (bsize[0], bsize[1], bsize[2])
+            ob.scale = (sx, sz, sy)
         elif shape == "Wedge":
-            bpy.ops.mesh.primitive_cube_add(size=1, location=(bx, by, bz))
-            ob = bpy.context.object
-            ob.scale = bsize
-            # Approximate wedge by scaling a cube; Luau uses WedgePart.
+            mesh = make_wedge_mesh(f"{self.car_id}_{name}_mesh", size)
+            ob = bpy.data.objects.new(f"{self.car_id}_{name}", mesh)
+            bpy.context.scene.collection.objects.link(ob)
+            ob.location = (bx, by, bz)
         else:
             bpy.ops.mesh.primitive_cube_add(size=1, location=(bx, by, bz))
             ob = bpy.context.object
-            ob.scale = bsize
+            ob.scale = (sx, sz, sy)
 
-        ob.rotation_euler = Euler(
-            (math.radians(rotation[0]), math.radians(-rotation[2]), math.radians(rotation[1]))
-        )
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        if rotation != (0.0, 0.0, 0.0):
+            ob.rotation_euler = Euler(
+                (math.radians(rotation[0]), math.radians(-rotation[2]), math.radians(rotation[1]))
+            )
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        if do_bevel and shape in ("Block", "Wedge"):
+            bevel(ob, 0.05 if role != "glass" else 0.015)
+        if shape in ("Cylinder", "Ball"):
+            bpy.context.view_layer.objects.active = ob
+            bpy.ops.object.shade_smooth()
         ob.location = (bx, by, bz)
         ob.name = f"{self.car_id}_{name}"
-        ob.data.materials.append(
-            mat(f"{self.car_id}_{name}_mat", color, roughness, metallic, emit)
-        )
+        ob.data.materials.append(mat(f"{self.car_id}_{name}_mat", color, roughness, metallic, emit))
         self._link(ob)
         self.parts.append(
             {
                 "name": name,
                 "shape": shape,
                 "size": [round(sx, 3), round(sy, 3), round(sz, 3)],
-                "offset": [round(rx, 3), round(ry, 3), round(rz, 3)],
+                "offset": [round(loc[0], 3), round(loc[1], 3), round(loc[2], 3)],
                 "rotation": [round(rotation[0], 2), round(rotation[1], 2), round(rotation[2], 2)],
                 "color": [round(c, 4) for c in color],
                 "material": material,
@@ -157,185 +211,244 @@ class KitBuilder:
         return joined
 
 
-def build_pint(b: KitBuilder) -> None:
-    """Kettle Pint — tall short hatch. Round kettle lamps. Steep hatch glass."""
-    body = (0.55, 0.82, 0.58)  # mint cream
-    dark = (0.07, 0.08, 0.10)
-    glass = (0.15, 0.22, 0.28)
-    chrome = (0.75, 0.78, 0.82)
-    lamp = (1.0, 0.92, 0.65)
-    tail = (0.95, 0.18, 0.12)
-    rubber = (0.08, 0.08, 0.09)
-
-    b.add("chassis", (0, 0.45, 0), (4.6, 0.28, 8.2), dark, role="chassis", material="Metal")
-    b.add("rocker", (0, 0.72, 0.1), (5.1, 0.38, 7.6), body, role="body")
-    b.add("belt", (0, 1.35, 0.15), (5.3, 1.05, 8.0), body, role="body")
-    # Tall greenhouse, almost a kettle
-    b.add("cabin", (0, 2.45, 0.35), (4.9, 1.35, 5.4), body, role="body")
-    b.add("roof", (0, 3.22, 0.55), (4.4, 0.28, 4.6), body, role="body")
-    b.add("hatchGlass", (0, 2.55, 2.55), (4.2, 1.15, 0.12), glass, role="glass", material="Glass", roughness=0.08)
-    b.add("windshield", (0, 2.5, -2.15), (4.3, 1.2, 0.12), glass, role="glass", material="Glass", roughness=0.08, rotation=(18, 0, 0))
-    b.add("sideGlassL", (-2.48, 2.5, 0.4), (0.08, 1.05, 4.2), glass, role="glass", material="Glass")
-    b.add("sideGlassR", (2.48, 2.5, 0.4), (0.08, 1.05, 4.2), glass, role="glass", material="Glass")
-    # Short snub nose
-    b.add("nose", (0, 1.15, -3.55), (4.8, 0.85, 1.5), body, role="body")
-    b.add("bumperF", (0, 0.7, -4.35), (4.9, 0.45, 0.45), chrome, role="chrome", material="Metal", metallic=0.6)
-    b.add("bumperR", (0, 0.7, 4.25), (5.0, 0.5, 0.45), chrome, role="chrome", material="Metal", metallic=0.6)
-    # Round kettle lamps
-    b.add("lampL", (-1.55, 1.15, -4.25), (0.85, 0.85, 0.35), lamp, "Cylinder", (90, 0, 0), role="light", emit=2.5, roughness=0.15)
-    b.add("lampR", (1.55, 1.15, -4.25), (0.85, 0.85, 0.35), lamp, "Cylinder", (90, 0, 0), role="light", emit=2.5, roughness=0.15)
-    b.add("tailL", (-1.6, 1.35, 4.35), (1.1, 0.45, 0.18), tail, role="light", emit=1.5)
-    b.add("tailR", (1.6, 1.35, 4.35), (1.1, 0.45, 0.18), tail, role="light", emit=1.5)
-    b.add("mirrorL", (-2.75, 2.05, -1.5), (0.35, 0.25, 0.55), dark, role="trim")
-    b.add("mirrorR", (2.75, 2.05, -1.5), (0.35, 0.25, 0.55), dark, role="trim")
-    wheels(b, track=2.15, wheelbase=2.55, radius=0.72, width=0.42, rubber=rubber)
-
-
-def build_thunder(b: KitBuilder) -> None:
-    """Ironbark Thunder — long-hood muscle, wide haunches, short deck. Not a Mustang."""
-    body = (0.72, 0.22, 0.10)  # ironbark red-brown
-    dark = (0.06, 0.06, 0.07)
-    glass = (0.12, 0.16, 0.20)
-    chrome = (0.82, 0.84, 0.86)
-    lamp = (1.0, 0.95, 0.75)
-    tail = (0.9, 0.12, 0.08)
-    rubber = (0.07, 0.07, 0.07)
-    gold = (0.85, 0.65, 0.22)
-
-    b.add("chassis", (0, 0.5, 0.2), (5.6, 0.3, 14.4), dark, role="chassis", material="Metal")
-    b.add("sill", (0, 0.78, 0.3), (6.4, 0.42, 13.6), body, role="body")
-    # Long hood (about half the car)
-    b.add("hood", (0, 1.25, -3.4), (6.0, 0.85, 6.6), body, role="body")
-    b.add("hoodScoop", (0, 1.82, -2.6), (1.6, 0.28, 2.4), dark, role="trim")
-    b.add("nose", (0, 1.05, -6.7), (5.8, 0.95, 1.3), body, role="body")
-    b.add("bumperF", (0, 0.65, -7.45), (6.2, 0.5, 0.55), chrome, role="chrome", material="Metal", metallic=0.7)
-    # Cabin set back
-    b.add("cabin", (0, 2.15, 1.55), (5.7, 1.55, 4.8), body, role="body")
-    b.add("roof", (0, 3.05, 1.7), (5.1, 0.28, 3.6), body, role="body")
-    b.add("windshield", (0, 2.25, -0.85), (5.2, 1.4, 0.12), glass, role="glass", material="Glass", roughness=0.08, rotation=(28, 0, 0))
-    b.add("rearGlass", (0, 2.35, 3.85), (5.0, 1.15, 0.12), glass, role="glass", material="Glass", roughness=0.08, rotation=(-22, 0, 0))
-    b.add("sideGlassL", (-2.88, 2.25, 1.55), (0.08, 1.1, 3.6), glass, role="glass", material="Glass")
-    b.add("sideGlassR", (2.88, 2.25, 1.55), (0.08, 1.1, 3.6), glass, role="glass", material="Glass")
-    # Short deck + wide haunches
-    b.add("deck", (0, 1.45, 5.15), (6.1, 0.85, 2.6), body, role="body")
-    b.add("haunchL", (-3.35, 1.15, 4.7), (1.1, 1.1, 3.4), body, role="body")
-    b.add("haunchR", (3.35, 1.15, 4.7), (1.1, 1.1, 3.4), body, role="body")
-    b.add("bumperR", (0, 0.7, 6.55), (6.6, 0.55, 0.5), chrome, role="chrome", material="Metal", metallic=0.7)
-    # Stacked rectangular lamps — not round quads, not tri-bar
-    b.add("lampL1", (-2.15, 1.15, -7.35), (1.3, 0.32, 0.18), lamp, role="light", emit=2.2)
-    b.add("lampL2", (-2.15, 0.78, -7.35), (1.3, 0.28, 0.18), lamp, role="light", emit=1.6)
-    b.add("lampR1", (2.15, 1.15, -7.35), (1.3, 0.32, 0.18), lamp, role="light", emit=2.2)
-    b.add("lampR2", (2.15, 0.78, -7.35), (1.3, 0.28, 0.18), lamp, role="light", emit=1.6)
-    b.add("grilleBar", (0, 0.95, -7.32), (2.2, 0.55, 0.12), gold, role="trim", metallic=0.5)
-    b.add("tailL", (-2.4, 1.35, 6.55), (1.6, 0.38, 0.16), tail, role="light", emit=1.6)
-    b.add("tailR", (2.4, 1.35, 6.55), (1.6, 0.38, 0.16), tail, role="light", emit=1.6)
-    b.add("exhaustL", (-0.7, 0.45, 6.7), (0.28, 0.28, 0.4), chrome, "Cylinder", (90, 0, 0), role="chrome")
-    b.add("exhaustR", (0.7, 0.45, 6.7), (0.28, 0.28, 0.4), chrome, "Cylinder", (90, 0, 0), role="chrome")
-    wheels(b, track=2.7, wheelbase=4.15, radius=0.85, width=0.55, rubber=rubber, z_off=0.15)
-
-
-def build_dart(b: KitBuilder) -> None:
-    """Vexel Dart — low wedge sport. Cabin rear. Single slash lamp bar (not kidneys)."""
-    body = (0.18, 0.12, 0.42)  # night violet
-    dark = (0.05, 0.05, 0.07)
-    glass = (0.10, 0.14, 0.22)
-    chrome = (0.7, 0.72, 0.78)
-    lamp = (0.55, 0.85, 1.0)
-    tail = (1.0, 0.25, 0.45)
-    rubber = (0.06, 0.06, 0.07)
-    accent = (0.95, 0.45, 0.15)
-
-    b.add("chassis", (0, 0.38, 0.4), (5.4, 0.22, 13.6), dark, role="chassis", material="Metal")
-    b.add("floor", (0, 0.62, 0.5), (6.0, 0.32, 13.0), body, role="body")
-    # Wedge nose — cabin starts far back
-    b.add("noseLow", (0, 0.72, -5.6), (5.5, 0.55, 3.6), body, role="body")
-    b.add("hoodWedge", (0, 1.05, -3.1), (5.7, 0.7, 5.0), body, role="body")
-    b.add("cowl", (0, 1.35, -0.4), (5.5, 0.55, 1.6), body, role="body")
-    b.add("cabin", (0, 1.85, 1.9), (5.2, 1.15, 3.8), body, role="body")
-    b.add("canopy", (0, 2.55, 1.7), (4.4, 0.45, 2.8), glass, role="glass", material="Glass", roughness=0.06)
-    b.add("windshield", (0, 1.95, -0.15), (4.8, 1.05, 0.1), glass, role="glass", material="Glass", roughness=0.06, rotation=(42, 0, 0))
-    b.add("sideGlassL", (-2.62, 1.9, 1.85), (0.08, 0.85, 2.8), glass, role="glass", material="Glass")
-    b.add("sideGlassR", (2.62, 1.9, 1.85), (0.08, 0.85, 2.8), glass, role="glass", material="Glass")
-    b.add("engineDeck", (0, 1.15, 4.55), (5.8, 0.7, 3.2), body, role="body")
-    b.add("tailKamm", (0, 1.05, 6.35), (6.1, 0.95, 1.1), body, role="body")
-    b.add("diffuser", (0, 0.48, 6.7), (5.4, 0.28, 0.7), dark, role="trim")
-    b.add("wing", (0, 1.85, 6.15), (5.6, 0.12, 0.7), accent, role="trim")
-    b.add("wingStands", (0, 1.5, 6.05), (0.2, 0.55, 0.2), dark, role="trim")
-    # Single full-width slash — deliberately NOT dual kidneys
-    b.add("slashLamp", (0, 0.85, -7.15), (5.2, 0.16, 0.14), lamp, role="light", emit=4.0, roughness=0.1)
-    b.add("slashBar", (0, 0.85, -7.05), (5.4, 0.08, 0.08), chrome, role="chrome")
-    b.add("tailBar", (0, 1.15, 6.85), (5.6, 0.18, 0.12), tail, role="light", emit=3.0)
-    b.add("mirrorL", (-2.85, 1.65, 0.2), (0.7, 0.18, 0.35), dark, role="trim")
-    b.add("mirrorR", (2.85, 1.65, 0.2), (0.7, 0.18, 0.35), dark, role="trim")
-    b.add("skirtL", (-3.05, 0.55, 0.4), (0.22, 0.22, 10.5), accent, role="trim")
-    b.add("skirtR", (3.05, 0.55, 0.4), (0.22, 0.22, 10.5), accent, role="trim")
-    wheels(b, track=2.55, wheelbase=3.85, radius=0.7, width=0.5, rubber=rubber, z_off=0.35)
-
-
-def build_loaf(b: KitBuilder) -> None:
-    """Boxhaul Loaf — one-box high-roof van. Snub nose, slab sides. Not a Sprinter."""
-    body = (0.22, 0.38, 0.55)  # slate blue
-    dark = (0.08, 0.09, 0.10)
-    glass = (0.18, 0.24, 0.30)
-    chrome = (0.7, 0.72, 0.74)
-    lamp = (1.0, 0.93, 0.7)
-    tail = (0.92, 0.2, 0.12)
-    rubber = (0.08, 0.08, 0.08)
-    cream = (0.9, 0.88, 0.8)
-
-    b.add("chassis", (0, 0.5, 0.2), (5.8, 0.32, 12.2), dark, role="chassis", material="Metal")
-    b.add("floor", (0, 0.85, 0.25), (6.4, 0.45, 11.8), body, role="body")
-    # One-box: roof starts almost at the bumper
-    b.add("box", (0, 2.55, 0.45), (6.5, 3.0, 11.2), body, role="body")
-    b.add("roof", (0, 4.2, 0.5), (6.3, 0.32, 10.8), cream, role="body")
-    b.add("snub", (0, 1.55, -5.85), (6.2, 1.7, 1.4), body, role="body")
-    b.add("bumperF", (0, 0.7, -6.55), (6.5, 0.55, 0.5), chrome, role="chrome", material="Metal", metallic=0.55)
-    b.add("bumperR", (0, 0.75, 6.35), (6.6, 0.6, 0.5), chrome, role="chrome", material="Metal", metallic=0.55)
-    b.add("windshield", (0, 2.7, -5.35), (5.6, 2.2, 0.12), glass, role="glass", material="Glass", roughness=0.1)
-    b.add("bandGlassL", (-3.28, 2.85, 0.3), (0.08, 1.4, 8.5), glass, role="glass", material="Glass")
-    b.add("bandGlassR", (3.28, 2.85, 0.3), (0.08, 1.4, 8.5), glass, role="glass", material="Glass")
-    b.add("rearGlass", (0, 2.9, 6.05), (5.4, 1.8, 0.12), glass, role="glass", material="Glass")
-    # Sliding-door groove (left only) — van language without copying a brand
-    b.add("doorGroove", (-3.32, 1.7, 1.1), (0.1, 0.12, 5.5), dark, role="trim")
-    b.add("handle", (-3.4, 2.05, -0.6), (0.18, 0.18, 0.7), chrome, role="chrome")
-    b.add("lampL", (-2.2, 1.25, -6.45), (1.1, 0.7, 0.22), lamp, role="light", emit=2.0)
-    b.add("lampR", (2.2, 1.25, -6.45), (1.1, 0.7, 0.22), lamp, role="light", emit=2.0)
-    b.add("tailL", (-2.4, 1.55, 6.4), (1.4, 0.9, 0.16), tail, role="light", emit=1.4)
-    b.add("tailR", (2.4, 1.55, 6.4), (1.4, 0.9, 0.16), tail, role="light", emit=1.4)
-    b.add("roofRackL", (-1.8, 4.5, 0.4), (0.18, 0.18, 8.0), dark, role="trim")
-    b.add("roofRackR", (1.8, 4.5, 0.4), (0.18, 0.18, 8.0), dark, role="trim")
-    wheels(b, track=2.55, wheelbase=3.6, radius=0.78, width=0.48, rubber=rubber, z_off=0.15)
-
-
 def wheels(b: KitBuilder, track: float, wheelbase: float, radius: float, width: float, rubber, z_off: float = 0.0) -> None:
     d = radius * 2
     zf = -wheelbase + z_off
     zr = wheelbase + z_off
     y = radius
+    rim = (0.78, 0.8, 0.84)
+    dark = (0.22, 0.23, 0.26)
     for i, (x, z) in enumerate(((-track, zf), (track, zf), (-track, zr), (track, zr)), start=1):
-        b.add(
-            f"wheel{i}",
-            (x, y, z),
-            (width, d, d),
-            rubber,
-            "Cylinder",
-            (0, 0, 90),
-            role="wheel",
-            material="Rubber",
-            roughness=0.9,
-            metallic=0.0,
-        )
+        b.add(f"wheel{i}", (x, y, z), (width, d, d), rubber, "Cylinder", role="wheel", material="Rubber", roughness=0.92, metallic=0.0, do_bevel=False)
+        outer = x + (width * 0.52 if x > 0 else -width * 0.52)
+        b.add(f"rim{i}", (outer, y, z), (0.08, d * 0.62, d * 0.62), dark, "Cylinder", role="chrome", material="Metal", metallic=0.72, do_bevel=False)
         b.add(
             f"hub{i}",
-            (x + (0.02 if x > 0 else -0.02), y, z),
-            (width * 0.35, d * 0.45, d * 0.45),
-            (0.7, 0.72, 0.75),
+            (x + (width * 0.58 if x > 0 else -width * 0.58), y, z),
+            (0.1, d * 0.26, d * 0.26),
+            rim,
             "Cylinder",
-            (0, 0, 90),
             role="chrome",
             material="Metal",
-            metallic=0.7,
+            metallic=0.88,
+            do_bevel=False,
         )
+
+
+def fenders(b: KitBuilder, body, track: float, wheelbase: float, radius: float, z_off: float = 0.0, flare: float = 0.42) -> None:
+    zf = -wheelbase + z_off
+    zr = wheelbase + z_off
+    y = radius + 0.18
+    for side, x in (("L", -track + 0.18), ("R", track - 0.18)):
+        b.add(f"archF{side}", (x, y, zf), (flare, 0.55, radius * 1.7), body)
+        b.add(f"archR{side}", (x, y, zr), (flare, 0.58, radius * 1.85), body)
+
+
+def glass(b: KitBuilder, name: str, loc, size, rot=(0, 0, 0)) -> None:
+    b.add(name, loc, size, (0.07, 0.11, 0.16), role="glass", material="Glass", roughness=0.04, metallic=0.0, rotation=rot)
+
+
+def build_apex(b: KitBuilder) -> None:
+    """Hyperion Apex — long, low hypercar. Original oval intake, not a horseshoe."""
+    body = (0.07, 0.28, 0.62)
+    dark = (0.04, 0.04, 0.05)
+    chrome = (0.8, 0.82, 0.86)
+    lamp = (0.72, 0.9, 1.0)
+    tail = (1.0, 0.16, 0.12)
+    rubber = (0.05, 0.05, 0.06)
+    accent = (0.95, 0.78, 0.22)
+    glass_c = (0.08, 0.12, 0.16)
+
+    track, wb, radius, width = 2.95, 4.35, 0.86, 0.7
+    b.add("chassis", (0, 0.48, 0.05), (4.6, 0.22, 13.4), dark, role="chassis", material="Metal", metallic=0.4)
+    b.add("floor", (0, 0.62, 0.1), (5.15, 0.22, 12.6), body)
+    b.add("splitter", (0, 0.28, -7.05), (5.7, 0.1, 0.85), dark, role="trim")
+    b.add("nose", (0, 0.62, -6.15), (5.05, 0.55, 2.15), body, "Wedge", (0, 180, 0))
+    b.add("hood", (0, 0.92, -3.55), (5.2, 0.28, 4.5), body)
+    b.add("hoodSlope", (0, 1.08, -1.55), (4.9, 0.22, 1.3), body, "Wedge")
+    b.add("cabin", (0, 1.48, 0.55), (4.55, 1.05, 3.7), body)
+    b.add("roof", (0, 2.08, 0.72), (3.95, 0.16, 2.7), body)
+    b.add("cPillarL", (-2.15, 1.48, 2.15), (0.28, 0.7, 1.15), body)
+    b.add("cPillarR", (2.15, 1.48, 2.15), (0.28, 0.7, 1.15), body)
+    b.add("engineDeck", (0, 1.12, 4.15), (5.25, 0.42, 3.15), body)
+    b.add("tail", (0, 0.88, 6.35), (5.55, 0.72, 1.25), body)
+    b.add("diffuser", (0, 0.34, 7.05), (5.15, 0.24, 0.7), dark, role="trim")
+    b.add("haunchL", (-2.72, 0.95, 3.85), (0.55, 0.72, 2.9), body)
+    b.add("haunchR", (2.72, 0.95, 3.85), (0.55, 0.72, 2.9), body)
+    glass(b, "windshield", (0, 1.52, -1.35), (4.15, 0.85, 0.08), (42, 0, 0))
+    glass(b, "sideL", (-2.32, 1.52, 0.55), (0.07, 0.7, 2.7))
+    glass(b, "sideR", (2.32, 1.52, 0.55), (0.07, 0.7, 2.7))
+    glass(b, "rearGlass", (0, 1.52, 2.35), (3.95, 0.62, 0.08), (-32, 0, 0))
+    b.add("intake", (0, 0.58, -7.18), (2.15, 0.42, 0.14), dark, role="trim")
+    b.add("lampL", (-1.95, 0.78, -7.12), (1.45, 0.12, 0.12), lamp, role="light", material="Neon", emit=5.0)
+    b.add("lampR", (1.95, 0.78, -7.12), (1.45, 0.12, 0.12), lamp, role="light", material="Neon", emit=5.0)
+    b.add("tailBar", (0, 1.02, 7.02), (5.05, 0.12, 0.1), tail, role="light", material="Neon", emit=3.4)
+    b.add("wing", (0, 1.72, 6.45), (5.35, 0.08, 0.72), accent, role="trim")
+    b.add("wingL", (-2.2, 1.38, 6.35), (0.1, 0.58, 0.1), dark, role="trim")
+    b.add("wingR", (2.2, 1.38, 6.35), (0.1, 0.58, 0.1), dark, role="trim")
+    b.add("mirrorL", (-2.55, 1.28, -1.05), (0.48, 0.14, 0.28), body)
+    b.add("mirrorR", (2.55, 1.28, -1.05), (0.48, 0.14, 0.28), body)
+    b.add("skirtL", (-2.62, 0.42, 0.15), (0.12, 0.12, 9.6), accent, role="trim")
+    b.add("skirtR", (2.62, 0.42, 0.15), (0.12, 0.12, 9.6), accent, role="trim")
+    b.add("bumperF", (0, 0.38, -7.28), (5.55, 0.22, 0.22), chrome, role="chrome", material="Metal", metallic=0.78)
+    b.add("canopyHint", (0, 1.92, 0.55), (3.7, 0.08, 2.4), glass_c, role="glass", material="Glass", roughness=0.04)
+    fenders(b, body, track, wb, radius, z_off=0.1)
+    wheels(b, track=track, wheelbase=wb, radius=radius, width=width, rubber=rubber, z_off=0.1)
+
+
+def build_blade(b: KitBuilder) -> None:
+    """Vesper Blade — angular wedge supercar. Full-width slash lamp, not Y-lamps."""
+    body = (0.78, 0.1, 0.08)
+    dark = (0.04, 0.04, 0.05)
+    chrome = (0.76, 0.78, 0.82)
+    lamp = (0.5, 0.88, 1.0)
+    tail = (1.0, 0.2, 0.16)
+    rubber = (0.05, 0.05, 0.06)
+    accent = (0.08, 0.08, 0.1)
+
+    track, wb, radius, width = 2.92, 4.15, 0.84, 0.68
+    b.add("chassis", (0, 0.44, 0.15), (4.5, 0.2, 13.0), dark, role="chassis", material="Metal", metallic=0.4)
+    b.add("floor", (0, 0.58, 0.2), (5.05, 0.2, 12.2), body)
+    b.add("nose", (0, 0.52, -6.05), (5.15, 0.48, 2.6), body, "Wedge", (0, 180, 0))
+    b.add("hood", (0, 0.82, -3.35), (5.2, 0.22, 4.1), body, rotation=(-6, 0, 0))
+    b.add("cowl", (0, 1.05, -0.85), (4.85, 0.28, 1.2), body)
+    b.add("cabin", (0, 1.46, 1.35), (4.55, 1.02, 3.15), body)
+    b.add("canopy", (0, 2.04, 1.25), (3.85, 0.16, 2.35), (0.07, 0.11, 0.16), role="glass", material="Glass", roughness=0.04)
+    b.add("engineDeck", (0, 1.08, 4.25), (5.25, 0.48, 2.85), body)
+    b.add("tail", (0, 0.86, 6.25), (5.55, 0.78, 1.15), body)
+    b.add("diffuser", (0, 0.32, 6.9), (5.1, 0.22, 0.62), dark, role="trim")
+    glass(b, "windshield", (0, 1.48, -0.15), (4.15, 0.88, 0.08), (50, 0, 0))
+    glass(b, "sideL", (-2.32, 1.48, 1.35), (0.07, 0.68, 2.35))
+    glass(b, "sideR", (2.32, 1.48, 1.35), (0.07, 0.68, 2.35))
+    b.add("slash", (0, 0.62, -7.22), (4.85, 0.1, 0.1), lamp, role="light", material="Neon", emit=5.2)
+    b.add("tailBar", (0, 0.98, 6.88), (5.15, 0.12, 0.1), tail, role="light", material="Neon", emit=3.2)
+    b.add("wing", (0, 1.82, 6.15), (5.25, 0.08, 0.62), accent, role="trim")
+    b.add("wingPost", (0, 1.42, 6.05), (0.14, 0.62, 0.14), dark, role="trim")
+    b.add("skirtL", (-2.58, 0.4, 0.2), (0.12, 0.12, 9.4), accent, role="trim")
+    b.add("skirtR", (2.58, 0.4, 0.2), (0.12, 0.12, 9.4), accent, role="trim")
+    b.add("mirrorL", (-2.55, 1.28, 0.05), (0.55, 0.14, 0.26), body)
+    b.add("mirrorR", (2.55, 1.28, 0.05), (0.55, 0.14, 0.26), body)
+    b.add("sideIntakeL", (-2.68, 0.92, 3.15), (0.16, 0.4, 1.25), dark, role="trim")
+    b.add("sideIntakeR", (2.68, 0.92, 3.15), (0.16, 0.4, 1.25), dark, role="trim")
+    b.add("bumperF", (0, 0.32, -7.28), (5.45, 0.2, 0.22), chrome, role="chrome", material="Metal", metallic=0.72)
+    fenders(b, body, track, wb, radius, z_off=0.15)
+    wheels(b, track=track, wheelbase=wb, radius=radius, width=width, rubber=rubber, z_off=0.15)
+
+
+def build_sable(b: KitBuilder) -> None:
+    """Nordvik Sable — long-hood luxury coupe. Wide hex intake, not kidneys."""
+    body = (0.58, 0.6, 0.64)
+    dark = (0.05, 0.05, 0.06)
+    chrome = (0.82, 0.84, 0.88)
+    lamp = (0.9, 0.95, 1.0)
+    tail = (0.85, 0.08, 0.1)
+    rubber = (0.06, 0.06, 0.07)
+
+    track, wb, radius, width = 2.78, 3.95, 0.84, 0.58
+    b.add("chassis", (0, 0.5, 0.05), (4.4, 0.22, 12.4), dark, role="chassis", material="Metal", metallic=0.4)
+    b.add("sill", (0, 0.68, 0.1), (5.05, 0.28, 11.5), body)
+    b.add("hood", (0, 1.05, -3.25), (5.15, 0.32, 4.9), body)
+    b.add("hoodSlope", (0, 1.18, -0.95), (4.85, 0.18, 1.15), body, "Wedge")
+    b.add("nose", (0, 0.88, -6.05), (5.1, 0.62, 1.25), body)
+    b.add("cabin", (0, 1.62, 1.05), (4.7, 1.15, 4.15), body)
+    b.add("roof", (0, 2.28, 1.15), (4.15, 0.16, 3.15), body)
+    b.add("deck", (0, 1.12, 4.55), (5.15, 0.48, 2.25), body)
+    b.add("lip", (0, 1.42, 5.55), (4.7, 0.1, 0.42), body, role="trim")
+    b.add("haunchL", (-2.62, 0.98, 3.85), (0.42, 0.62, 2.4), body)
+    b.add("haunchR", (2.62, 0.98, 3.85), (0.42, 0.62, 2.4), body)
+    glass(b, "windshield", (0, 1.78, -1.05), (4.25, 1.05, 0.08), (32, 0, 0))
+    glass(b, "rearGlass", (0, 1.85, 3.05), (4.05, 0.85, 0.08), (-26, 0, 0))
+    glass(b, "sideL", (-2.4, 1.78, 1.05), (0.07, 0.85, 3.15))
+    glass(b, "sideR", (2.4, 1.78, 1.05), (0.07, 0.85, 3.15))
+    b.add("hexIntake", (0, 0.82, -6.72), (2.35, 0.55, 0.12), dark, role="trim")
+    b.add("lampL", (-1.95, 0.92, -6.68), (1.35, 0.16, 0.1), lamp, role="light", material="Neon", emit=3.6)
+    b.add("lampR", (1.95, 0.92, -6.68), (1.35, 0.16, 0.1), lamp, role="light", material="Neon", emit=3.6)
+    b.add("tailL", (-1.95, 1.08, 5.75), (1.35, 0.22, 0.1), tail, role="light", material="Neon", emit=2.4)
+    b.add("tailR", (1.95, 1.08, 5.75), (1.35, 0.22, 0.1), tail, role="light", material="Neon", emit=2.4)
+    b.add("bumperF", (0, 0.46, -6.82), (5.35, 0.3, 0.28), chrome, role="chrome", material="Metal", metallic=0.72)
+    b.add("bumperR", (0, 0.48, 5.82), (5.4, 0.32, 0.26), chrome, role="chrome", material="Metal", metallic=0.72)
+    b.add("mirrorL", (-2.55, 1.48, -0.75), (0.24, 0.18, 0.42), body)
+    b.add("mirrorR", (2.55, 1.48, -0.75), (0.24, 0.18, 0.42), body)
+    fenders(b, body, track, wb, radius, z_off=0.05, flare=0.38)
+    wheels(b, track=track, wheelbase=wb, radius=radius, width=width, rubber=rubber, z_off=0.05)
+
+
+def build_rhea(b: KitBuilder) -> None:
+    """Rhea Nine — compact rear-engine sport coupe. Round lamps, original greenhouse."""
+    body = (0.88, 0.78, 0.16)
+    dark = (0.05, 0.05, 0.06)
+    chrome = (0.78, 0.8, 0.84)
+    lamp = (1.0, 0.95, 0.75)
+    tail = (0.95, 0.12, 0.1)
+    rubber = (0.06, 0.06, 0.07)
+
+    track, wb, radius, width = 2.68, 3.35, 0.82, 0.58
+    b.add("chassis", (0, 0.48, 0.1), (4.3, 0.22, 11.2), dark, role="chassis", material="Metal", metallic=0.4)
+    b.add("sill", (0, 0.66, 0.15), (4.9, 0.26, 10.4), body)
+    b.add("nose", (0, 0.88, -4.85), (4.95, 0.58, 1.85), body)
+    b.add("hood", (0, 1.12, -3.05), (4.75, 0.26, 2.15), body)
+    b.add("cabin", (0, 1.62, 0.15), (4.55, 1.18, 3.85), body)
+    b.add("roof", (0, 2.28, 0.28), (4.0, 0.16, 2.85), body)
+    b.add("engineDeck", (0, 1.22, 3.45), (5.05, 0.58, 2.85), body)
+    b.add("tail", (0, 0.98, 5.25), (5.15, 0.72, 1.05), body)
+    b.add("haunchL", (-2.58, 1.0, 3.25), (0.48, 0.7, 2.35), body)
+    b.add("haunchR", (2.58, 1.0, 3.25), (0.48, 0.7, 2.35), body)
+    glass(b, "windshield", (0, 1.78, -1.55), (4.1, 1.05, 0.08), (34, 0, 0))
+    glass(b, "rearGlass", (0, 1.85, 1.95), (3.9, 0.9, 0.08), (-34, 0, 0))
+    glass(b, "sideL", (-2.32, 1.78, 0.15), (0.07, 0.85, 2.85))
+    glass(b, "sideR", (2.32, 1.78, 0.15), (0.07, 0.85, 2.85))
+    b.add("lampL", (-1.55, 0.98, -5.78), (0.22, 0.78, 0.78), lamp, "Cylinder", (0, 90, 0), role="light", material="Neon", emit=3.4, do_bevel=False)
+    b.add("lampR", (1.55, 0.98, -5.78), (0.22, 0.78, 0.78), lamp, "Cylinder", (0, 90, 0), role="light", material="Neon", emit=3.4, do_bevel=False)
+    b.add("tailBar", (0, 1.08, 5.82), (4.45, 0.16, 0.1), tail, role="light", material="Neon", emit=2.6)
+    b.add("bumperF", (0, 0.44, -5.88), (5.15, 0.28, 0.26), chrome, role="chrome", material="Metal", metallic=0.68)
+    b.add("bumperR", (0, 0.46, 5.88), (5.25, 0.3, 0.24), chrome, role="chrome", material="Metal", metallic=0.68)
+    b.add("mirrorL", (-2.48, 1.48, -1.15), (0.22, 0.18, 0.4), body)
+    b.add("mirrorR", (2.48, 1.48, -1.15), (0.22, 0.18, 0.4), body)
+    b.add("duct", (0, 1.48, 4.15), (1.9, 0.1, 0.95), dark, role="trim")
+    fenders(b, body, track, wb, radius, z_off=0.15, flare=0.4)
+    wheels(b, track=track, wheelbase=wb, radius=radius, width=width, rubber=rubber, z_off=0.15)
+
+
+def build_thunder(b: KitBuilder) -> None:
+    """Ironbark Thunder — long-hood muscle, wide haunches, short deck."""
+    body = (0.62, 0.07, 0.07)
+    dark = (0.05, 0.05, 0.06)
+    chrome = (0.84, 0.86, 0.9)
+    lamp = (1.0, 0.94, 0.72)
+    tail = (0.95, 0.1, 0.08)
+    rubber = (0.05, 0.05, 0.06)
+    gold = (0.78, 0.58, 0.18)
+
+    track, wb, radius, width = 3.05, 4.25, 0.94, 0.7
+    b.add("chassis", (0, 0.52, 0.1), (4.7, 0.24, 13.6), dark, role="chassis", material="Metal", metallic=0.4)
+    b.add("sill", (0, 0.72, 0.15), (5.35, 0.32, 12.6), body)
+    b.add("hood", (0, 1.12, -3.35), (5.45, 0.42, 6.15), body)
+    b.add("hoodScoop", (0, 1.42, -2.55), (1.55, 0.24, 2.25), dark, role="trim")
+    b.add("nose", (0, 0.95, -6.55), (5.4, 0.78, 1.15), body)
+    b.add("cabin", (0, 1.78, 1.55), (5.05, 1.28, 4.15), body)
+    b.add("roof", (0, 2.5, 1.62), (4.5, 0.18, 3.15), body)
+    b.add("deck", (0, 1.22, 4.95), (5.5, 0.62, 2.25), body)
+    b.add("haunchL", (-2.85, 1.05, 4.45), (0.85, 0.9, 2.9), body)
+    b.add("haunchR", (2.85, 1.05, 4.45), (0.85, 0.9, 2.9), body)
+    glass(b, "windshield", (0, 1.95, -0.55), (4.55, 1.15, 0.08), (28, 0, 0))
+    glass(b, "rearGlass", (0, 2.02, 3.5), (4.35, 0.95, 0.08), (-20, 0, 0))
+    glass(b, "sideL", (-2.58, 1.95, 1.55), (0.07, 0.95, 3.15))
+    glass(b, "sideR", (2.58, 1.95, 1.55), (0.07, 0.95, 3.15))
+    b.add("lampL1", (-2.05, 1.05, -7.15), (1.25, 0.22, 0.12), lamp, role="light", material="Neon", emit=2.8)
+    b.add("lampL2", (-2.05, 0.76, -7.15), (1.25, 0.2, 0.12), lamp, role="light", material="Neon", emit=2.0)
+    b.add("lampR1", (2.05, 1.05, -7.15), (1.25, 0.22, 0.12), lamp, role="light", material="Neon", emit=2.8)
+    b.add("lampR2", (2.05, 0.76, -7.15), (1.25, 0.2, 0.12), lamp, role="light", material="Neon", emit=2.0)
+    b.add("grille", (0, 0.88, -7.12), (1.85, 0.58, 0.1), gold, role="trim", metallic=0.55)
+    b.add("tailL", (-2.15, 1.18, 6.15), (1.5, 0.28, 0.1), tail, role="light", material="Neon", emit=2.2)
+    b.add("tailR", (2.15, 1.18, 6.15), (1.5, 0.28, 0.1), tail, role="light", material="Neon", emit=2.2)
+    b.add("bumperF", (0, 0.5, -7.28), (5.7, 0.38, 0.32), chrome, role="chrome", material="Metal", metallic=0.78)
+    b.add("bumperR", (0, 0.54, 6.22), (5.85, 0.4, 0.3), chrome, role="chrome", material="Metal", metallic=0.78)
+    b.add("exhaustL", (-0.7, 0.38, 6.38), (0.28, 0.26, 0.26), chrome, "Cylinder", (0, 90, 0), role="chrome", material="Metal", do_bevel=False)
+    b.add("exhaustR", (0.7, 0.38, 6.38), (0.28, 0.26, 0.26), chrome, "Cylinder", (0, 90, 0), role="chrome", material="Metal", do_bevel=False)
+    b.add("mirrorL", (-2.72, 1.58, -0.35), (0.22, 0.22, 0.46), body)
+    b.add("mirrorR", (2.72, 1.58, -0.35), (0.22, 0.22, 0.46), body)
+    fenders(b, body, track, wb, radius, z_off=0.05, flare=0.48)
+    wheels(b, track=track, wheelbase=wb, radius=radius, width=width, rubber=rubber, z_off=0.05)
 
 
 def write_kits(builders: list[KitBuilder]) -> None:
@@ -368,18 +481,17 @@ def write_kits(builders: list[KitBuilder]) -> None:
         "local kits: { [string]: Kit } = {",
     ]
     seats = {
-        "Pint": [0, 2.05, 0.4],
-        "Thunder": [0, 1.85, 1.6],
-        "Dart": [0, 1.55, 1.9],
-        "Loaf": [0, 2.15, -2.4],
+        "Apex": [0, 1.35, 0.45],
+        "Blade": [0, 1.28, 1.25],
+        "Sable": [0, 1.55, 0.85],
+        "Rhea": [0, 1.52, 0.05],
+        "Thunder": [0, 1.68, 1.45],
     }
-    prompt_h = {"Pint": 4.2, "Thunder": 3.6, "Dart": 3.1, "Loaf": 5.2}
+    prompt_h = {"Apex": 2.9, "Blade": 2.8, "Sable": 3.3, "Rhea": 3.2, "Thunder": 3.5}
 
     def fmt_num(n: float) -> str:
         s = f"{n:.3f}".rstrip("0").rstrip(".")
-        if s == "-0":
-            s = "0"
-        return s
+        return "0" if s == "-0" else s
 
     def arr(vals) -> str:
         return "{ " + ", ".join(fmt_num(float(v)) for v in vals) + " }"
@@ -430,7 +542,6 @@ def export_mesh(ob: bpy.types.Object, car_id: str) -> None:
         mesh_smooth_type="FACE",
         add_leaf_bones=False,
     )
-    # Blender 4.0 OBJ
     bpy.ops.wm.obj_export(
         filepath=obj,
         export_selected_objects=True,
@@ -446,37 +557,39 @@ def setup_preview_camera() -> None:
     cam = bpy.data.objects.new("PreviewCam", cam_data)
     bpy.context.scene.collection.objects.link(cam)
     bpy.context.scene.camera = cam
-    cam.location = (16, -18, 9)
-    cam.rotation_euler = (math.radians(68), 0, math.radians(42))
-    cam_data.lens = 35
-    light_data = bpy.data.lights.new("Key", "AREA")
-    light_data.energy = 1200
-    light_data.size = 12
-    key = bpy.data.objects.new("Key", light_data)
+    # Front three-quarter: Roblox front is -Z, which is Blender +Y.
+    cam.location = (12.4, 16.8, 5.4)
+    target = Vector((0.0, 0.2, 1.15))
+    cam.rotation_euler = (target - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+    cam_data.lens = 50
+    key_data = bpy.data.lights.new("Key", "AREA")
+    key_data.energy = 1600
+    key_data.size = 10
+    key = bpy.data.objects.new("Key", key_data)
     bpy.context.scene.collection.objects.link(key)
-    key.location = (8, -10, 14)
+    key.location = (8, 12, 11)
     fill_data = bpy.data.lights.new("Fill", "AREA")
-    fill_data.energy = 400
-    fill_data.size = 16
+    fill_data.energy = 520
+    fill_data.size = 14
     fill = bpy.data.objects.new("Fill", fill_data)
     bpy.context.scene.collection.objects.link(fill)
-    fill.location = (-10, -4, 8)
+    fill.location = (-11, 6, 6)
     rim_data = bpy.data.lights.new("Rim", "SPOT")
-    rim_data.energy = 800
+    rim_data.energy = 1100
     rim = bpy.data.objects.new("Rim", rim_data)
     bpy.context.scene.collection.objects.link(rim)
-    rim.location = (-6, 10, 10)
-    rim.rotation_euler = (math.radians(50), 0, math.radians(-20))
-    ground = bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
+    rim.location = (-7, -12, 8)
+    rim.rotation_euler = (math.radians(55), 0, math.radians(200))
+    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
     g = bpy.context.object
     g.name = "Ground"
-    g.data.materials.append(mat("Ground", (0.06, 0.06, 0.08), 0.8))
+    g.data.materials.append(mat("Ground", (0.06, 0.06, 0.08), 0.85))
 
 
 def render_preview(car_id: str, objects: list[bpy.types.Object]) -> None:
-    # Hide other cars
+    prefixes = tuple(f"{cid}_" for cid in CAR_IDS)
     for ob in bpy.data.objects:
-        if ob.name.endswith("_Mesh") or ob.name.startswith("Pint_") or ob.name.startswith("Thunder_") or ob.name.startswith("Dart_") or ob.name.startswith("Loaf_"):
+        if ob.name.endswith("_Mesh") or ob.name.startswith(prefixes):
             ob.hide_render = True
             ob.hide_viewport = True
     for ob in objects:
@@ -491,10 +604,11 @@ def render_preview(car_id: str, objects: list[bpy.types.Object]) -> None:
 def main() -> None:
     reset_scene()
     specs = [
-        ("Pint", "Kettle Pint", "Hatch", "Kettle", build_pint),
+        ("Apex", "Hyperion Apex", "Hyper", "Hyperion", build_apex),
+        ("Blade", "Vesper Blade", "Super", "Vesper", build_blade),
+        ("Sable", "Nordvik Sable", "Coupe", "Nordvik", build_sable),
+        ("Rhea", "Rhea Nine", "Sport", "Rhea", build_rhea),
         ("Thunder", "Ironbark Thunder", "Muscle", "Ironbark", build_thunder),
-        ("Dart", "Vexel Dart", "Sport", "Vexel", build_dart),
-        ("Loaf", "Boxhaul Loaf", "Van", "Boxhaul", build_loaf),
     ]
     builders: list[KitBuilder] = []
     joined = []
