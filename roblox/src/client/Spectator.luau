@@ -8,9 +8,9 @@ local player = Players.LocalPlayer
 
 local Spectator = {}
 
--- Look through the original bedroom window into Cedar House (lobby / dead cam).
-local LOBBY_CF = CFrame.lookAt(Vector3.new(-12, 18.4, -28), Vector3.new(-12, 15.2, -4))
-local YARD_CF = CFrame.lookAt(Vector3.new(18, 14, -40), Vector3.new(0, 10, 0))
+-- Pulled-back 3/4 of the whole house (not a window peek — that looked empty at night).
+local LOBBY_CF = CFrame.lookAt(Vector3.new(46, 32, -56), Vector3.new(0, 10, 0))
+local YARD_CF = CFrame.lookAt(Vector3.new(-40, 26, 50), Vector3.new(0, 8, 0))
 
 function Spectator.start()
 	RunService:BindToRenderStep("CedarSpectator", Enum.RenderPriority.Camera.Value - 1, function()

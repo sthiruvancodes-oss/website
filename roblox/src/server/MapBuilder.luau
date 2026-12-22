@@ -283,7 +283,21 @@ local function kitchenCounter(parent, origin: CFrame, width)
 	})
 end
 
+local function clearTemplate()
+	for _, name in { "Baseplate", "SpawnLocation", "PressPlayToBuildHouse" } do
+		local inst = Workspace:FindFirstChild(name)
+		if inst then
+			inst:Destroy()
+		end
+	end
+	pcall(function()
+		Workspace.Terrain:Clear()
+	end)
+end
+
 function MapBuilder.build()
+	clearTemplate()
+
 	local old = Workspace:FindFirstChild("CedarHouse")
 	if old then
 		old:Destroy()

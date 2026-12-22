@@ -40,10 +40,21 @@ cd roblox
 rojo serve
 ```
 
-4. In Studio: **File → New** (empty baseplate). Open the Rojo plugin → **Connect** (default `localhost:34872`).
-5. Press **Play**. Intermission looks through the bedroom window. After ~12s you spawn. Default mode is **Bots** (4v4 with AI).
+4. In Studio: **File → New** (empty baseplate). Open the Rojo plugin → **Connect** (default `localhost:34872`). Confirm it says **Connected** and Explorer has `ServerScriptService.Main` plus a teal part `PressPlayToBuildHouse`.
+5. Press **Play** (the Play button, not Run, not just looking at the 3D viewport). The house is **not** in the place file — `MapBuilder` only runs when the server script starts. After Play you should see a two-story house from a pulled-back 3/4 camera, then spawn in ~12s (default **Bots**).
 
 `rojo serve` syncs scripts and lighting. The house is built at runtime in Luau (`src/server/MapBuilder.luau`), so you do not need a `.rbxl` in git.
+
+### Don’t see a house?
+
+| What you see | Likely cause |
+| --- | --- |
+| Grey baseplate / teal cube only, **not** in Play | Expected. Edit mode does not run MapBuilder. Press **Play**. |
+| Empty night void in Play, no HUD | Rojo not connected — `Main` never ran. Connect, then Play again. |
+| HUD + timer, no building | Map failed or streaming hid it (fixed in current code). Output should print `[Cedar Hold] Cedar House built`. Explorer: `Workspace.World.CedarHouse`. |
+| Camera at 0,0,0 on a grey slab | You are in edit camera, not Play. |
+
+Output window (View → Output) should log `Cedar House built (N instances)` on Play.
 
 Optional one-shot place file:
 

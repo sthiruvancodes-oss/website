@@ -23,18 +23,31 @@
       "$className": "StarterGui"
     },
     "Workspace": {
-      "$className": "Workspace"
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      },
+      "PressPlayToBuildHouse": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [20, 4, 20],
+          "Position": [0, 10, 0],
+          "Color": [0.28, 0.66, 0.73],
+          "Material": "Neon"
+        }
+      }
     },
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "ClockTime": 20.35,
-        "Brightness": 1.35,
-        "Ambient": [0.34, 0.31, 0.28],
-        "OutdoorAmbient": [0.18, 0.2, 0.28],
-        "FogColor": [0.1, 0.11, 0.16],
-        "FogStart": 60,
-        "FogEnd": 380,
+        "ClockTime": 18.2,
+        "Brightness": 2.2,
+        "Ambient": [0.42, 0.4, 0.38],
+        "OutdoorAmbient": [0.32, 0.34, 0.4],
+        "FogColor": [0.22, 0.24, 0.3],
+        "FogStart": 120,
+        "FogEnd": 600,
         "GlobalShadows": true,
         "EnvironmentDiffuseScale": 0.4,
         "EnvironmentSpecularScale": 0.3

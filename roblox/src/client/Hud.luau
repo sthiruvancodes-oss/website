@@ -31,6 +31,7 @@ local modeLabel: TextLabel
 local crosshair: Frame
 local hitmark: ImageLabel
 local callout: Frame
+local missingMap: TextLabel
 
 local function state()
 	return ReplicatedStorage:WaitForChild("GameState")
@@ -375,7 +376,36 @@ function Hud.init()
 	end
 	hitmark = hm
 
+	missingMap = mk("TextLabel", {
+		Name = "MissingMap",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -90),
+		Size = UDim2.fromOffset(720, 56),
+		BackgroundColor3 = Color3.fromRGB(20, 12, 12),
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		Font = Enum.Font.GothamBold,
+		Text = "",
+		TextSize = 16,
+		TextColor3 = Color3.fromRGB(255, 210, 180),
+		TextWrapped = true,
+		Visible = false,
+	}, gui)
+	corner(missingMap, 8)
+
 	Hud.bind()
+end
+
+function Hud.setMapMissing(message: string?)
+	if not missingMap then
+		return
+	end
+	if message and message ~= "" then
+		missingMap.Text = message
+		missingMap.Visible = true
+	else
+		missingMap.Visible = false
+	end
 end
 
 function Hud.flashHit(headshot: boolean)

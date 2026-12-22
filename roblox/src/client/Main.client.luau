@@ -20,3 +20,15 @@ Spectator.start()
 Hud.init()
 GunController.init(remotes)
 ShopUi.init(remotes)
+
+task.spawn(function()
+	local world = workspace:WaitForChild("World", 8)
+	local house = world and world:FindFirstChild("CedarHouse")
+	if house then
+		Hud.setMapMissing(nil)
+		return
+	end
+	Hud.setMapMissing(
+		"No Cedar House. Connect Rojo, then press Play (not Run / not edit view). Explorer should show Workspace.World.CedarHouse."
+	)
+end)
