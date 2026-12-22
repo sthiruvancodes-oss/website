@@ -28,6 +28,17 @@ pnpm preview
 | `public/me.png` | Profile photo |
 | `public/` | Resume PDFs and other static files |
 
+## Hot Lot (Roblox)
+
+Playable steal-and-stash MVP in [`hotlot/`](hotlot/). Original car names only (Kettle Pint, Ironbark Thunder, Vexel Dart, Boxhaul Loaf).
+
+```bash
+cd hotlot
+rojo serve
+```
+
+Then connect the Rojo plugin in Studio and press Play. Full steps: [`hotlot/README.md`](hotlot/README.md).
+
 ## Deploy
 
 Hosted on Vercel. Push to `main` to publish.
