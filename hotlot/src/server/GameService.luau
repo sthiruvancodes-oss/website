@@ -299,45 +299,10 @@ function GameService.trySteal(player: Player, model: Model)
 			shout(player, "warn", "LOCKED", "This garage is shut.", "Lot")
 			return
 		end
-		if g then
-			local bay = findBayOf(g, model)
-			if bay then
-				bay.car = nil
-			end
-			local owner = ownerOfGarage(model)
-			if owner and owner ~= player then
-				shout(owner, "warn", "STOLEN", player.DisplayName .. " took your " .. Cars.displayName(model:GetAttribute("CarId") :: string), model:GetAttribute("Rarity") :: string)
-				sync(owner)
-			end
-		end
-	elseif state == "Lot" then
-		local si = model:GetAttribute("StallIndex")
-		if typeof(si) == "number" and stalls[si] then
-			stalls[si].occupied = nil
-			task.delay(Config.lotRespawn, function()
-				if stalls[si] and (stalls[si].occupied == nil or stalls[si].occupied.Parent == nil) then
-					spawnOnStall(stalls[si])
-				end
-			end)
-		end
 	end
 
 	stealBusy[player.UserId] = true
-	model:SetAttribute("State", "Driven")
-	model:SetAttribute("DriverUserId", player.UserId)
-	local prompt = model:FindFirstChild("StealPrompt", true)
-	if prompt and prompt:IsA("ProximityPrompt") then
-		prompt.Enabled = false
-	end
-
 	local rarity = model:GetAttribute("Rarity") :: string
-	shout(
-		player,
-		"steal",
-		"STEAL",
-		Cars.displayName(model:GetAttribute("CarId") :: string) .. "  ·  " .. string.upper(rarity),
-		rarity
-	)
 
 	task.spawn(function()
 		if hum.Sit then
@@ -353,19 +318,63 @@ function GameService.trySteal(player: Player, model: Model)
 		pcall(function()
 			seat:Sit(hum)
 		end)
-		task.wait(0.08)
+		task.wait(0.1)
 		if seat.Occupant ~= hum then
 			pcall(function()
 				seat:Sit(hum)
 			end)
-			task.wait(0.08)
+			task.wait(0.1)
+		end
+		if seat.Occupant ~= hum then
+			stealBusy[player.UserId] = nil
+			return
+		end
+
+		if state == "Stashed" then
+			local gi = model:GetAttribute("GarageIndex")
+			local g = if typeof(gi) == "number" then garages[gi] else nil
+			if g then
+				local bay = findBayOf(g, model)
+				if bay then
+					bay.car = nil
+				end
+				local owner = ownerOfGarage(model)
+				if owner and owner ~= player then
+					shout(owner, "warn", "STOLEN", player.DisplayName .. " took your " .. Cars.displayName(model:GetAttribute("CarId") :: string), model:GetAttribute("Rarity") :: string)
+					sync(owner)
+				end
+			end
+		elseif state == "Lot" then
+			local si = model:GetAttribute("StallIndex")
+			if typeof(si) == "number" and stalls[si] then
+				stalls[si].occupied = nil
+				task.delay(Config.lotRespawn, function()
+					if stalls[si] and (stalls[si].occupied == nil or stalls[si].occupied.Parent == nil) then
+						spawnOnStall(stalls[si])
+					end
+				end)
+			end
+		end
+
+		model:SetAttribute("State", "Driven")
+		model:SetAttribute("DriverUserId", player.UserId)
+		local prompt = model:FindFirstChild("StealPrompt", true)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.Enabled = false
 		end
 		CarFactory.setAnchored(model, false)
 		CarFactory.setOwner(model, player)
 		stealBusy[player.UserId] = nil
+		shout(
+			player,
+			"steal",
+			"STEAL",
+			Cars.displayName(model:GetAttribute("CarId") :: string) .. "  ·  " .. string.upper(rarity),
+			rarity
+		)
+		task.wait(0.5)
 		if player.Parent then
-			task.wait(0.5)
-			shout(player, "drive", "DRIVE!", "Your garage pad is the neon square on the ring", rarity)
+			shout(player, "drive", "DRIVE!", "WASD / stick. Stash on your neon pad.", rarity)
 		end
 	end)
 end
@@ -714,7 +723,7 @@ function GameService.start(builtStalls: { Stall }, builtGarages: { Garage })
 						local carState = inst:GetAttribute("State")
 						if carState == "Lot" then
 							local dist = (inst.PrimaryPart.Position - hrp.Position).Magnitude
-							if dist < 14 then
+							if dist < 8 then
 								GameService.trySteal(player, inst)
 								break
 							end

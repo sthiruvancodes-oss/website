@@ -45,8 +45,8 @@ local function add(
 	part.Color = color
 	part.Material = (opts and opts.material) or Enum.Material.SmoothPlastic
 	part.Anchored = true
-	part.CanCollide = false
-	part.Massless = true
+	part.CanCollide = (opts and opts.collide) == true
+	part.Massless = role ~= "wheel"
 	part.CastShadow = role ~= "wheel"
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
@@ -66,6 +66,7 @@ local function wheels(model: Model, chassis: BasePart, track: number, wheelbase:
 	for i, pos in { Vector3.new(-track, y, -wheelbase), Vector3.new(track, y, -wheelbase), Vector3.new(-track, y, wheelbase), Vector3.new(track, y, wheelbase) } do
 		add(model, chassis, "wheel" .. i, Vector3.new(width, d, d), pos, Color3.fromRGB(18, 18, 22), "wheel", {
 			shape = "Cylinder",
+			collide = true,
 		})
 		add(model, chassis, "hub" .. i, Vector3.new(width + 0.08, d * 0.45, d * 0.45), pos, Color3.fromRGB(240, 240, 245), "chrome", {
 			shape = "Cylinder",
@@ -336,10 +337,17 @@ function CarFactory.build(carId: string, rarity: string, uid: string, at: CFrame
 	chassis.Anchored = true
 	chassis.CanCollide = true
 	chassis.Massless = false
-	chassis.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0.5, 0.1, 1, 1)
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.2, 0.6, 0.2, 1, 1)
 	chassis:SetAttribute("Role", "chassis")
 	chassis.Parent = model
 	model.PrimaryPart = chassis
+	local gyro = Instance.new("BodyGyro")
+	gyro.Name = "KeepUpright"
+	gyro.MaxTorque = Vector3.new(4e5, 0, 4e5)
+	gyro.P = 8000
+	gyro.D = 500
+	gyro.CFrame = chassis.CFrame
+	gyro.Parent = chassis
 
 	silhouette(model, chassis, carId, paint)
 
@@ -365,12 +373,15 @@ function CarFactory.build(carId: string, rarity: string, uid: string, at: CFrame
 	seat.Torque = stats.torque
 	seat.TurnSpeed = stats.turn
 	seat.HeadsUpDisplay = false
-	seat.CanCollide = false
-	seat.Massless = true
+	seat.CanCollide = true
+	seat.Massless = false
 	seat.Anchored = true
 	seat.Transparency = 1
+	seat.Disabled = false
+	seat.CustomPhysicalProperties = PhysicalProperties.new(1.4, 0.5, 0.2, 1, 1)
 	seat.Parent = model
 	weldTo(seat, chassis)
+	model.PrimaryPart = seat
 
 	local hit = Instance.new("Part")
 	hit.Name = "StealHitbox"
@@ -425,10 +436,10 @@ function CarFactory.setAnchored(model: Model, anchored: boolean)
 end
 
 function CarFactory.setOwner(model: Model, player: Player)
-	local chassis = model.PrimaryPart
-	if chassis then
+	local root = model.PrimaryPart or model:FindFirstChild("DriveSeat")
+	if root and root:IsA("BasePart") then
 		pcall(function()
-			chassis:SetNetworkOwner(player)
+			root:SetNetworkOwner(player)
 		end)
 	end
 end

@@ -12,6 +12,16 @@ Loop: steal a car on the lot → drive → stash on your garage pad → cash tic
 
 You spawn **on the lot**. Walk into a car (or press **E**). Drive to the neon **STASH** pad on your garage ring.
 
+## Local Cursor + Studio MCP
+
+Cloud agents cannot see Studio. On the same computer as Studio:
+
+1. Clone this repo and check out `cursor/hot-lot-mvp-2b12`.
+2. Open that folder in **Cursor Desktop**.
+3. Studio: **File → Open** `hotlot/HotLot.rbxlx`.
+4. Assistant → **⋯ → Manage MCP Servers** → enable Studio MCP → Quick connect **Cursor**.
+5. Chat in Cursor Desktop (not a cloud agent) so it can read the place, edit instances, and playtest.
+
 ## Live-sync with Rojo
 
 You need [Rojo 7.8+](https://rojo.space) and Roblox Studio. I cannot remote-control your Studio window; Rojo is the live-edit pipe.

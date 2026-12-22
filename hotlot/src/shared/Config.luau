@@ -42,10 +42,10 @@ Config.classIncomeMul = {
 }
 
 Config.drive = {
-	Pint = { maxSpeed = 52, torque = 14000, turn = 2.6 },
-	Thunder = { maxSpeed = 74, torque = 24000, turn = 1.55 },
-	Dart = { maxSpeed = 98, torque = 19000, turn = 2.9 },
-	Loaf = { maxSpeed = 44, torque = 17000, turn = 1.35 },
+	Pint = { maxSpeed = 72, torque = 80000, turn = 3.2 },
+	Thunder = { maxSpeed = 88, torque = 110000, turn = 2.1 },
+	Dart = { maxSpeed = 110, torque = 90000, turn = 3.6 },
+	Loaf = { maxSpeed = 58, torque = 95000, turn = 1.8 },
 }
 
 Config.liveries = {

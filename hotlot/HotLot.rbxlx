@@ -1425,10 +1425,10 @@ Config.classIncomeMul = {
 }
 
 Config.drive = {
-	Pint = { maxSpeed = 52, torque = 14000, turn = 2.6 },
-	Thunder = { maxSpeed = 74, torque = 24000, turn = 1.55 },
-	Dart = { maxSpeed = 98, torque = 19000, turn = 2.9 },
-	Loaf = { maxSpeed = 44, torque = 17000, turn = 1.35 },
+	Pint = { maxSpeed = 72, torque = 80000, turn = 3.2 },
+	Thunder = { maxSpeed = 88, torque = 110000, turn = 2.1 },
+	Dart = { maxSpeed = 110, torque = 90000, turn = 3.6 },
+	Loaf = { maxSpeed = 58, torque = 95000, turn = 1.8 },
 }
 
 Config.liveries = {
@@ -1608,8 +1608,8 @@ local function add(
 	part.Color = color
 	part.Material = (opts and opts.material) or Enum.Material.SmoothPlastic
 	part.Anchored = true
-	part.CanCollide = false
-	part.Massless = true
+	part.CanCollide = (opts and opts.collide) == true
+	part.Massless = role ~= "wheel"
 	part.CastShadow = role ~= "wheel"
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
@@ -1629,6 +1629,7 @@ local function wheels(model: Model, chassis: BasePart, track: number, wheelbase:
 	for i, pos in { Vector3.new(-track, y, -wheelbase), Vector3.new(track, y, -wheelbase), Vector3.new(-track, y, wheelbase), Vector3.new(track, y, wheelbase) } do
 		add(model, chassis, "wheel" .. i, Vector3.new(width, d, d), pos, Color3.fromRGB(18, 18, 22), "wheel", {
 			shape = "Cylinder",
+			collide = true,
 		})
 		add(model, chassis, "hub" .. i, Vector3.new(width + 0.08, d * 0.45, d * 0.45), pos, Color3.fromRGB(240, 240, 245), "chrome", {
 			shape = "Cylinder",
@@ -1899,10 +1900,17 @@ function CarFactory.build(carId: string, rarity: string, uid: string, at: CFrame
 	chassis.Anchored = true
 	chassis.CanCollide = true
 	chassis.Massless = false
-	chassis.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0.5, 0.1, 1, 1)
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.2, 0.6, 0.2, 1, 1)
 	chassis:SetAttribute("Role", "chassis")
 	chassis.Parent = model
 	model.PrimaryPart = chassis
+	local gyro = Instance.new("BodyGyro")
+	gyro.Name = "KeepUpright"
+	gyro.MaxTorque = Vector3.new(4e5, 0, 4e5)
+	gyro.P = 8000
+	gyro.D = 500
+	gyro.CFrame = chassis.CFrame
+	gyro.Parent = chassis
 
 	silhouette(model, chassis, carId, paint)
 
@@ -1928,12 +1936,15 @@ function CarFactory.build(carId: string, rarity: string, uid: string, at: CFrame
 	seat.Torque = stats.torque
 	seat.TurnSpeed = stats.turn
 	seat.HeadsUpDisplay = false
-	seat.CanCollide = false
-	seat.Massless = true
+	seat.CanCollide = true
+	seat.Massless = false
 	seat.Anchored = true
 	seat.Transparency = 1
+	seat.Disabled = false
+	seat.CustomPhysicalProperties = PhysicalProperties.new(1.4, 0.5, 0.2, 1, 1)
 	seat.Parent = model
 	weldTo(seat, chassis)
+	model.PrimaryPart = seat
 
 	local hit = Instance.new("Part")
 	hit.Name = "StealHitbox"
@@ -1988,10 +1999,10 @@ function CarFactory.setAnchored(model: Model, anchored: boolean)
 end
 
 function CarFactory.setOwner(model: Model, player: Player)
-	local chassis = model.PrimaryPart
-	if chassis then
+	local root = model.PrimaryPart or model:FindFirstChild("DriveSeat")
+	if root and root:IsA("BasePart") then
 		pcall(function()
-			chassis:SetNetworkOwner(player)
+			root:SetNetworkOwner(player)
 		end)
 	end
 end
@@ -2304,45 +2315,10 @@ function GameService.trySteal(player: Player, model: Model)
 			shout(player, "warn", "LOCKED", "This garage is shut.", "Lot")
 			return
 		end
-		if g then
-			local bay = findBayOf(g, model)
-			if bay then
-				bay.car = nil
-			end
-			local owner = ownerOfGarage(model)
-			if owner and owner ~= player then
-				shout(owner, "warn", "STOLEN", player.DisplayName .. " took your " .. Cars.displayName(model:GetAttribute("CarId") :: string), model:GetAttribute("Rarity") :: string)
-				sync(owner)
-			end
-		end
-	elseif state == "Lot" then
-		local si = model:GetAttribute("StallIndex")
-		if typeof(si) == "number" and stalls[si] then
-			stalls[si].occupied = nil
-			task.delay(Config.lotRespawn, function()
-				if stalls[si] and (stalls[si].occupied == nil or stalls[si].occupied.Parent == nil) then
-					spawnOnStall(stalls[si])
-				end
-			end)
-		end
 	end
 
 	stealBusy[player.UserId] = true
-	model:SetAttribute("State", "Driven")
-	model:SetAttribute("DriverUserId", player.UserId)
-	local prompt = model:FindFirstChild("StealPrompt", true)
-	if prompt and prompt:IsA("ProximityPrompt") then
-		prompt.Enabled = false
-	end
-
 	local rarity = model:GetAttribute("Rarity") :: string
-	shout(
-		player,
-		"steal",
-		"STEAL",
-		Cars.displayName(model:GetAttribute("CarId") :: string) .. "  ·  " .. string.upper(rarity),
-		rarity
-	)
 
 	task.spawn(function()
 		if hum.Sit then
@@ -2358,19 +2334,63 @@ function GameService.trySteal(player: Player, model: Model)
 		pcall(function()
 			seat:Sit(hum)
 		end)
-		task.wait(0.08)
+		task.wait(0.1)
 		if seat.Occupant ~= hum then
 			pcall(function()
 				seat:Sit(hum)
 			end)
-			task.wait(0.08)
+			task.wait(0.1)
+		end
+		if seat.Occupant ~= hum then
+			stealBusy[player.UserId] = nil
+			return
+		end
+
+		if state == "Stashed" then
+			local gi = model:GetAttribute("GarageIndex")
+			local g = if typeof(gi) == "number" then garages[gi] else nil
+			if g then
+				local bay = findBayOf(g, model)
+				if bay then
+					bay.car = nil
+				end
+				local owner = ownerOfGarage(model)
+				if owner and owner ~= player then
+					shout(owner, "warn", "STOLEN", player.DisplayName .. " took your " .. Cars.displayName(model:GetAttribute("CarId") :: string), model:GetAttribute("Rarity") :: string)
+					sync(owner)
+				end
+			end
+		elseif state == "Lot" then
+			local si = model:GetAttribute("StallIndex")
+			if typeof(si) == "number" and stalls[si] then
+				stalls[si].occupied = nil
+				task.delay(Config.lotRespawn, function()
+					if stalls[si] and (stalls[si].occupied == nil or stalls[si].occupied.Parent == nil) then
+						spawnOnStall(stalls[si])
+					end
+				end)
+			end
+		end
+
+		model:SetAttribute("State", "Driven")
+		model:SetAttribute("DriverUserId", player.UserId)
+		local prompt = model:FindFirstChild("StealPrompt", true)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.Enabled = false
 		end
 		CarFactory.setAnchored(model, false)
 		CarFactory.setOwner(model, player)
 		stealBusy[player.UserId] = nil
+		shout(
+			player,
+			"steal",
+			"STEAL",
+			Cars.displayName(model:GetAttribute("CarId") :: string) .. "  ·  " .. string.upper(rarity),
+			rarity
+		)
+		task.wait(0.5)
 		if player.Parent then
-			task.wait(0.5)
-			shout(player, "drive", "DRIVE!", "Your garage pad is the neon square on the ring", rarity)
+			shout(player, "drive", "DRIVE!", "WASD / stick. Stash on your neon pad.", rarity)
 		end
 	end)
 end
@@ -2719,7 +2739,7 @@ function GameService.start(builtStalls: { Stall }, builtGarages: { Garage })
 						local carState = inst:GetAttribute("State")
 						if carState == "Lot" then
 							local dist = (inst.PrimaryPart.Position - hrp.Position).Magnitude
-							if dist < 14 then
+							if dist < 8 then
 								GameService.trySteal(player, inst)
 								break
 							end
@@ -3171,29 +3191,75 @@ return World
           <Properties>
             <string name="Name">DriveFeel</string>
             <string name="Source"><![CDATA[--!strict
+-- Client actually moves the car. VehicleSeat torque alone is easy to lose
+-- when the assembly is welded parts.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local restFov = 70
 
 local DriveFeel = {}
 
+local function throttleAndSteer(seat: VehicleSeat): (number, number)
+	local t = seat.ThrottleFloat
+	local s = seat.SteerFloat
+	if math.abs(t) > 0.05 or math.abs(s) > 0.05 then
+		return t, s
+	end
+	t, s = 0, 0
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
+		t += 1
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.Down) then
+		t -= 1
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.A) or UserInputService:IsKeyDown(Enum.KeyCode.Left) then
+		s -= 1
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.D) or UserInputService:IsKeyDown(Enum.KeyCode.Right) then
+		s += 1
+	end
+	return t, s
+end
+
 function DriveFeel.start()
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		local cam = workspace.CurrentCamera
-		if not cam then
-			return
-		end
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local seat = hum and hum.SeatPart
 		if seat and seat:IsA("VehicleSeat") then
-			local speed = seat.AssemblyLinearVelocity.Magnitude
-			local target = restFov + math.clamp(speed / 8, 0, 18)
-			cam.FieldOfView += (target - cam.FieldOfView) * 0.12
-		else
+			local t, s = throttleAndSteer(seat)
+			local look = Vector3.new(seat.CFrame.LookVector.X, 0, seat.CFrame.LookVector.Z)
+			if look.Magnitude > 0.05 then
+				look = look.Unit
+			else
+				look = Vector3.new(0, 0, -1)
+			end
+			local maxSpeed = math.max(seat.MaxSpeed, 60)
+			local vel = seat.AssemblyLinearVelocity
+			local desired = look * (t * maxSpeed)
+			local blend = math.clamp(dt * 8, 0.08, 0.35)
+			seat.AssemblyLinearVelocity = Vector3.new(
+				vel.X + (desired.X - vel.X) * blend,
+				vel.Y,
+				vel.Z + (desired.Z - vel.Z) * blend
+			)
+			if math.abs(s) > 0.05 then
+				seat.AssemblyAngularVelocity = Vector3.new(0, -s * math.max(seat.TurnSpeed, 2) * 2.2, 0)
+			else
+				local av = seat.AssemblyAngularVelocity
+				seat.AssemblyAngularVelocity = Vector3.new(av.X * 0.6, av.Y * 0.7, av.Z * 0.6)
+			end
+			if cam then
+				local speed = seat.AssemblyLinearVelocity.Magnitude
+				local target = restFov + math.clamp(speed / 8, 0, 18)
+				cam.FieldOfView += (target - cam.FieldOfView) * 0.12
+			end
+		elseif cam then
 			cam.FieldOfView += (restFov - cam.FieldOfView) * 0.08
 		end
 	end)
