@@ -31,3 +31,7 @@ pnpm preview
 ## Deploy
 
 Hosted on Vercel. Push to `main` to publish.
+
+## Roblox
+
+The personal site is unchanged. An original hold/breach FPS lives in [`roblox/`](roblox/README.md) (**Cedar Hold**, Rojo + Luau). Open that README to sync it into Studio.
